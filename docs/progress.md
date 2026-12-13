@@ -2,14 +2,15 @@
 
 ## 网页阶段（2026-12-13，用户追加授权）
 
-工作区迁入用户新建的 uau9/black-white-sudoku 仓库（/workspace/black-white-sudoku），保留初始提交作为父提交。仓库可见性为 private，不自动变更。
+工作区迁入用户新建的 uau9/black-white-sudoku 仓库（/workspace/black-white-sudoku），保留初始提交作为父提交。迁入时为 private；用户自行设为 public 并启用 Pages 后，于 2026-12-13 完成上线。
 
 - W1 通过：新会话模型与状态恢复，`npm run check` 共 20 项测试全部成功；核心算法保持独立。
 - W2 通过：`npm run prepare:web-bank` 生成 7 道首屏练习与 31 道每日题；`npm run build:web` 对全部 38 题重新审核唯一性、逻辑完成、尺寸及无答案数据，并构建静态 site/。
 - W3 通过：`CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:browser`（Playwright 1.58.2、系统 Chromium 156）；实际 /black-white-sudoku/ 子路径、资产请求、锁定线索、鼠标/键盘、撤销重做、黑白/01、存档恢复、终局与幂等计分、提示、后台出题与取消、每日题、320/375/768/1280 宽度、损坏/不可用存储均通过。0 页面异常、0 资源请求错误。截图输出 test-results/desktop.png 与 mobile.png。
 - 浏览器测试发现并修复确认框 close 事件排队导致的快速取消/重开竞态，改为在 submit/cancel 时捕获选择；损坏存档备份失败时停止覆盖原数据。
 - W4 已推送 main（实现 915fedc，兼容性修复 0791372）：远端 core-check 的 Node 22/24 类型检查、20 项测试、覆盖率硬门与题库命令均通过。Pages 构建首次在 ubuntu-latest（现为 26.04）安装 Playwright 依赖时失败，已固定受支持的 ubuntu-24.04，保留浏览器门；重跑的 build 已全部通过（含浏览器测试及 Pages 发布包上传）。
-- 上线阻塞：Deploy GitHub Pages [run 49129024137](https://github.com/uau9/black-white-sudoku/actions/runs/49129024137) 的 deploy/Configure Pages 返回 `Get Pages site failed ... Not Found`，尚未启用 Pages。当前集成 GET/POST Pages 管理接口均为 403 `Resource not accessible by integration`，浏览器也未登录；已请仓库所有者选择 Settings → Pages → Source → GitHub Actions。设置完成后可只重跑失败 deploy 任务并验证线上 URL；当前没有宣称已经上线。
+- W4 上线通过：此前 Pages 未启用，且集成管理接口为 403；用户完成公开仓库及 Pages 设置后，重跑 [run 49129024137](https://github.com/uau9/black-white-sudoku/actions/runs/49129024137) 的失败任务，Configure Pages 与 Deploy 全部成功，日志于 2026-12-13 16:42:39 UTC 返回 `Reported success!`，环境 URL 为 https://uau9.github.io/black-white-sudoku/ 。发布实现版本为 0791372，后续提交仅更新文档。
+- 公网复核：通过独立网页抓取确认首页标题「黑白之间 · 黑白数独 Takuzu」及描述正确；app.mjs、styles.css、puzzles.json 均可从项目子路径读取，0 抓取错误。运行时交互与响应布局的验收来自成功的远端 Playwright 测试；没有把静态抓取当成公网浏览器交互测试。
 - 远端 core-check [run 49129024283](https://github.com/uau9/black-white-sudoku/actions/runs/49129024283) 全部成功。本次最终提交仅追加验收记录，使用 `[skip ci]` 避免为文档变更重复运行相同验证。
 
 网页支持本机自动保存和成绩、UTC 每日挑战（31 题循环）；不包含云同步。架构、操作和发布说明见 [web.md](web.md)。以下是第一阶段历史记录。

@@ -26,9 +26,11 @@ CI 的 Pages 构建任务执行这些门后才能发布。截图由测试中合�
 
 ## GitHub Pages
 
+已上线：[黑白之间 · 黑白数独](https://uau9.github.io/black-white-sudoku/)。2026-12-13 用户完成首次启用，Pages 工作流部署成功；首页与入口模块、样式、题库的公网读取已确认。
+
 仓库：uau9/black-white-sudoku，默认分支 main。首次需要有管理权限的人在 Settings → Pages 把 Source 设为 GitHub Actions。随后推送 main 或手动运行 Deploy GitHub Pages，即上传 site/ 并执行 deploy-pages；以 Actions 环境提供的 page_url 为准。
 
-当前连接对 Pages 管理 API 返回 Resource not accessible by integration (403)。这与 Git 文件推送权限不同；不能因此认定用户本人无权启用。当前仓库为 private，是否可启用还取决于套餐，保持私有设置。未确认套餐前不要求付费，也不自动公开源码。若网页发布失败，从 Actions 的 deploy 日志定位；首次启用完成后可重新运行失败工作流。
+首次启用时，集成的 Pages 管理 API 返回 Resource not accessible by integration (403)，由用户自行公开仓库并选择 GitHub Actions 发布源解决；agent 未更改仓库可见性。今后主分支代码推送继续自动构建并部署。若网页发布失败，从 Actions 的 deploy 日志定位，可重跑失败任务。
 
 ## 边界
 
