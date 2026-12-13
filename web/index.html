@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f4ef">
+  <meta name="description" content="黑白数独 Takuzu：一半黑，一半白。免费在线逻辑益智游戏，支持4至16阶棋盘、逻辑提示与自动保存。">
+  <title>黑白之间 · 黑白数独 Takuzu</title>
+  <link rel="icon" href="./web/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./web/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="黑白数独首页"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span><span>黑白数独 <small>TAKUZU</small></span></a>
+    <nav aria-label="网站导航"><a href="#rules">怎么玩</a><a href="https://github.com/uau9/black-white-sudoku" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div><p class="eyebrow"><span></span> 一次只想一步</p><h1 id="title">黑白之间<span>，</span></h1><p class="intro-copy">一半黑，一半白。让每一个答案，都有迹可循。</p></div>
+      <div class="intro-note" aria-hidden="true"><span>LESS NOISE.</span><span>MORE THOUGHT.</span><i>○ ●</i></div>
+    </section>
+    <div class="layout">
+      <section class="game-card" aria-label="游戏区">
+        <div class="game-topline"><div class="tabs" role="group" aria-label="游戏模式"><button id="practice" class="active" aria-pressed="true">自由练习</button><button id="daily" aria-pressed="false">每日一题 <span class="daily-dot"></span></button></div><span id="saved" class="saved">本地自动保存</span></div>
+        <div class="game-heading"><div><h2 id="board-title">6 × 6</h2><p id="puzzle-meta">正在准备棋盘…</p></div><label class="size-label">棋盘尺寸<select id="size" aria-label="棋盘尺寸"><option value="4">4 × 4 · 轻巧</option><option value="6" selected>6 × 6 · 标准</option><option value="8">8 × 8 · 进阶</option><option value="10">10 × 10</option><option value="12">12 × 12</option><option value="14">14 × 14</option><option value="16">16 × 16</option></select></label></div>
+        <div class="game-metrics"><span><i aria-hidden="true">◷</i> <strong id="timer" aria-label="已用时间">00:00</strong></span><span>已填 <strong id="filled">—</strong></span><button id="display-mode" class="mode-toggle" aria-label="切换为01数字显示" aria-pressed="false"><span aria-hidden="true">● ○</span><i></i><span>0 1</span></button></div>
+        <div class="board-wrap"><div id="board" class="board" role="group" aria-label="数独棋盘" aria-busy="true"></div><div id="loading" class="loading" hidden><span class="spinner"></span><strong id="loading-title">正在推理…</strong><p id="loading-copy">每一步，都有依据。</p><button id="cancel-work" class="text-button">取消</button></div></div>
+        <div class="board-caption"><span><i class="given-example"></i> 小点标记为初始线索</span><span id="progress-label">准备就绪</span></div>
+        <div class="game-actions"><div class="history-actions"><button id="undo" aria-label="撤销" title="撤销 · Ctrl/⌘ Z" disabled>↶</button><button id="redo" aria-label="重做" title="重做 · Ctrl/⌘ Shift Z" disabled>↷</button><button id="restart" aria-label="重新开始当前题目" title="重新开始">↺</button></div><button id="hint-button" class="hint-button"><span aria-hidden="true">✧</span> 逻辑提示</button><button id="new-game" class="primary-button">换一题 <span aria-hidden="true">↗</span></button></div>
+        <p class="interaction-note">点击空格依次切换 <b>白 → 黑 → 空</b><span> · 键盘 0 / 1 输入，方向键移动</span></p>
+        <div id="status" class="status" role="status" aria-live="polite">填满棋盘，寻找唯一的答案。</div>
+      </section>
+      <aside class="sidebar">
+        <section id="rules" class="rules-card"><p class="eyebrow">THE SIMPLE RULES</p><h2>三个规则，一个答案。</h2><p class="section-copy">填满棋盘，同时满足以下条件。</p><ol class="rules-list"><li><span class="rule-number">01</span><div><h3>黑白，各占一半</h3><p>每一行、每一列，黑白数量相等。</p><div class="rule-symbols" aria-hidden="true"><i></i><i class="white"></i><span>=</span><b>1 : 1</b></div></div></li><li><span class="rule-number">02</span><div><h3>同色，最多相邻两格</h3><p>横向或纵向，都不能出现三个同色相连。</p><div class="rule-symbols" aria-hidden="true"><i></i><i></i><i class="crossed"></i></div></div></li><li><span class="rule-number">03</span><div><h3>每行每列，都独一无二</h3><p>不能有完全相同的两行，也不能有完全相同的两列。</p></div></li></ol></section>
+        <section class="hint-card" aria-labelledby="hint-title"><div class="hint-eyebrow"><span>✧ 推理笔记</span><span id="hint-count">0 次提示</span></div><h2 id="hint-title">卡住了，也没关系。</h2><p id="hint-text">点击「逻辑提示」，从一条规则出发，看看下一步为什么能这样填。</p><div id="hint-target" class="hint-target" hidden></div><button id="apply-hint" class="apply-hint" hidden>填入这一步 <span>→</span></button></section>
+        <div class="personal-stats"><span>属于你的思考记录</span><p><strong id="completed-count">0</strong> 局已完成 <span id="best-time">慢慢来，也很好。</span></p></div>
+      </aside>
+    </div>
+  </main>
+  <footer><span>黑与白之间，答案始终清晰。</span><span>纯逻辑 · 无广告 · 进度仅保存在本机</span></footer>
+  <dialog id="confirm-dialog"><form method="dialog"><p class="eyebrow">TAKE YOUR TIME</p><h2 id="confirm-title">开始新的一局？</h2><p id="confirm-copy">当前棋盘的进度将被替换。</p><div class="dialog-actions"><button value="cancel">继续当前题</button><button value="confirm" class="primary-button">确认</button></div></form></dialog>
+  <noscript><p class="noscript">请启用 JavaScript 来开始游戏。所有推理均在你的浏览器中完成。</p></noscript>
+  <script type="module" src="./web/app.mjs"></script>
+</body>
+</html>

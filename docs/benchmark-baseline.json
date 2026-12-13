@@ -1,0 +1,249 @@
+{
+  "measuredAt": "2026-12-13T12:59:45.643Z",
+  "node": "v24.22.3",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "logicalCpus": 3,
+  "sampleCountPerSize": 1,
+  "records": [
+    {
+      "size": 4,
+      "seed": 104,
+      "generationMs": 16,
+      "solveMs": 0,
+      "logicMs": 1,
+      "publicationMs": 3,
+      "clues": 4,
+      "nodes": 1,
+      "work": 136,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "easy",
+        "steps": 12,
+        "score": 12,
+        "normalizedScore": 1,
+        "maxAssumptionDepth": 0,
+        "probeSteps": 0,
+        "rules": {
+          "no-triple": 7,
+          "balance": 5,
+          "uniqueness": 0,
+          "line-consensus": 0,
+          "contradiction": 0
+        }
+      },
+      "stats": {
+        "attempted": 16,
+        "removed": 12,
+        "nonUnique": 4,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 6,
+      "seed": 106,
+      "generationMs": 70,
+      "solveMs": 0,
+      "logicMs": 5,
+      "publicationMs": 9,
+      "clues": 8,
+      "nodes": 3,
+      "work": 1528,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 28,
+        "score": 77,
+        "normalizedScore": 2.75,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 28,
+        "rules": {
+          "no-triple": 15,
+          "balance": 10,
+          "uniqueness": 0,
+          "line-consensus": 0,
+          "contradiction": 3
+        }
+      },
+      "stats": {
+        "attempted": 36,
+        "removed": 28,
+        "nonUnique": 8,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 8,
+      "seed": 108,
+      "generationMs": 250,
+      "solveMs": 0,
+      "logicMs": 12,
+      "publicationMs": 22,
+      "clues": 15,
+      "nodes": 6,
+      "work": 4275,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 49,
+        "score": 115,
+        "normalizedScore": 2.3469387755102042,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 35,
+        "rules": {
+          "no-triple": 34,
+          "balance": 7,
+          "uniqueness": 2,
+          "line-consensus": 5,
+          "contradiction": 1
+        }
+      },
+      "stats": {
+        "attempted": 64,
+        "removed": 49,
+        "nonUnique": 15,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 10,
+      "seed": 110,
+      "generationMs": 881,
+      "solveMs": 1,
+      "logicMs": 205,
+      "publicationMs": 420,
+      "clues": 21,
+      "nodes": 37,
+      "work": 35214,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 79,
+        "score": 383,
+        "normalizedScore": 4.848101265822785,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 195,
+        "rules": {
+          "no-triple": 46,
+          "balance": 12,
+          "uniqueness": 1,
+          "line-consensus": 11,
+          "contradiction": 9
+        }
+      },
+      "stats": {
+        "attempted": 100,
+        "removed": 79,
+        "nonUnique": 21,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 12,
+      "seed": 112,
+      "generationMs": 2104,
+      "solveMs": 1,
+      "logicMs": 57,
+      "publicationMs": 124,
+      "clues": 34,
+      "nodes": 20,
+      "work": 31376,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 110,
+        "score": 306,
+        "normalizedScore": 2.7818181818181817,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 127,
+        "rules": {
+          "no-triple": 79,
+          "balance": 17,
+          "uniqueness": 1,
+          "line-consensus": 8,
+          "contradiction": 5
+        }
+      },
+      "stats": {
+        "attempted": 144,
+        "removed": 110,
+        "nonUnique": 34,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 14,
+      "seed": 114,
+      "generationMs": 11378,
+      "solveMs": 26,
+      "logicMs": 376,
+      "publicationMs": 964,
+      "clues": 42,
+      "nodes": 953,
+      "work": 1137481,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 154,
+        "score": 512,
+        "normalizedScore": 3.324675324675325,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 218,
+        "rules": {
+          "no-triple": 102,
+          "balance": 23,
+          "uniqueness": 0,
+          "line-consensus": 21,
+          "contradiction": 8
+        }
+      },
+      "stats": {
+        "attempted": 196,
+        "removed": 154,
+        "nonUnique": 42,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    },
+    {
+      "size": 16,
+      "seed": 116,
+      "generationMs": 10189,
+      "solveMs": 3,
+      "logicMs": 89,
+      "publicationMs": 191,
+      "clues": 59,
+      "nodes": 13,
+      "work": 79473,
+      "difficulty": {
+        "version": "logic-v1",
+        "level": "hard",
+        "steps": 197,
+        "score": 317,
+        "normalizedScore": 1.6091370558375635,
+        "maxAssumptionDepth": 1,
+        "probeSteps": 25,
+        "rules": {
+          "no-triple": 142,
+          "balance": 32,
+          "uniqueness": 0,
+          "line-consensus": 22,
+          "contradiction": 1
+        }
+      },
+      "stats": {
+        "attempted": 256,
+        "removed": 197,
+        "nonUnique": 59,
+        "budgetRejected": 0,
+        "logicRejected": 0
+      }
+    }
+  ]
+}

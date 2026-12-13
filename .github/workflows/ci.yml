@@ -1,0 +1,23 @@
+name: core-check
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run bank -- --size 4 --count 3 --seed 17 --out artifacts/smoke-bank.json
+      - run: npm run bank -- --verify artifacts/smoke-bank.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-bank-node-${{ matrix.node }}
+          path: artifacts/smoke-bank.json

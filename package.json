@@ -1,0 +1,32 @@
+{
+  "name": "takuzu-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic, platform-independent Takuzu engine",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test --experimental-test-isolation=none test/*.test.mjs",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test --experimental-test-isolation=none --test-coverage-include='dist/*.js' --test-coverage-lines=95 --test-coverage-branches=90 --test-coverage-functions=95 test/*.test.mjs",
+    "check": "npm run typecheck && npm test",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "bank": "npm run build && node scripts/bank.mjs",
+    "prepare:web-bank": "npm run build && node scripts/web-bank.mjs",
+    "build:web": "npm run build && node scripts/build-web.mjs",
+    "test:web": "npm run build && node --test --experimental-test-isolation=none test/session.test.mjs",
+    "serve:web": "python3 -m http.server 3000 --directory site --bind 0.0.0.0",
+    "test:browser": "node scripts/test-browser.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2",
+    "typescript": "5.9.3"
+  }
+}
