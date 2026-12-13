@@ -8,7 +8,7 @@
 - W2 通过：`npm run prepare:web-bank` 生成 7 道首屏练习与 31 道每日题；`npm run build:web` 对全部 38 题重新审核唯一性、逻辑完成、尺寸及无答案数据，并构建静态 site/。
 - W3 通过：`CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:browser`（Playwright 1.58.2、系统 Chromium 156）；实际 /black-white-sudoku/ 子路径、资产请求、锁定线索、鼠标/键盘、撤销重做、黑白/01、存档恢复、终局与幂等计分、提示、后台出题与取消、每日题、320/375/768/1280 宽度、损坏/不可用存储均通过。0 页面异常、0 资源请求错误。截图输出 test-results/desktop.png 与 mobile.png。
 - 浏览器测试发现并修复确认框 close 事件排队导致的快速取消/重开竞态，改为在 submit/cancel 时捕获选择；损坏存档备份失败时停止覆盖原数据。
-- W4 准备推送：GitHub Actions Pages 工作流已包含状态/核心测试、题库复核和浏览器门。首次启用受当前集成 Pages 管理权限限制（API 403），浏览器未登录。代码推送与线上部署成功将分别记录，不将前者当成后者。
+- W4 已推送 main（915fedc）：远端 core-check 的 Node 22/24 类型检查、20 项测试、覆盖率硬门与题库命令均通过。Pages 构建首次在 ubuntu-latest（现为 26.04）安装 Playwright 依赖时失败，已固定受支持的 ubuntu-24.04 后重跑，保留浏览器门。首次启用受当前集成 Pages 管理权限限制（GET/POST API 均 403），浏览器未登录；已请仓库所有者选择 Pages → Source → GitHub Actions。线上部署待此设置和工作流验证，未宣称已经上线。
 
 网页支持本机自动保存和成绩、UTC 每日挑战（31 题循环）；不包含云同步。架构、操作和发布说明见 [web.md](web.md)。以下是第一阶段历史记录。
 
