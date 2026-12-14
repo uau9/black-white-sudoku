@@ -5,3 +5,4 @@ coverage/
 *.tsbuildinfo
 site/
 test-results/
+build/

@@ -1,6 +1,23 @@
 # 黑白数独 Takuzu
 
-微信小游戏优先的逻辑益智项目。第一阶段算法核心已完成，现新增「黑白之间」网页版，可发布到 GitHub Pages。核心 TypeScript，零运行时依赖，不使用大模型 API。
+微信小游戏优先的逻辑益智项目。算法核心、GitHub Pages 网页版及微信小游戏 1.0.0 工程包已实现。核心 TypeScript，零运行时依赖，不使用大模型 API。
+
+## 微信小游戏 1.0.0
+
+[下载工程包与 SHA-256 校验文件](https://github.com/uau9/black-white-sudoku/releases/tag/wechat-v1.0.0)。这是预编译的原生 Canvas 小游戏工程，解压后可导入微信开发者工具；需要配置你自己的**小游戏 AppID**。导入步骤见包内「使用说明.md」或 [微信版说明](wechat/使用说明.md)。
+
+支持七种尺寸、后台出题和唯一解复核、详解图示提示、整颗棋子返回/重做、黑白/01、计时和本机存档、每日挑战及本机成绩。手机提示面板独立滚动，完成时弹出成绩。内置 38 题全部重新审核，不含答案字段。
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run build:wechat
+npm run test:wechat
+npm run test:wechat:browser # 首次执行前 npx playwright install chromium
+npm run package:wechat
+```
+
+输出 `artifacts/black-white-sudoku-wechat-1.0.0.zip` 和 `.zip.sha256`；构建时可设置 `WECHAT_APPID`。已通过工程、wx 接口模拟及 Canvas 浏览器测试；微信开发者工具和 iOS/Android 真机验收尚待 AppID 拥有者完成，详见 [验收范围](wechat/验收说明.md)。本 ZIP 不是已发布体验版二维码。
 
 ## 网页版
 
@@ -42,7 +59,7 @@ npm run test:coverage
 npm run benchmark
 ```
 
-`npm run build` 生成 `dist/` 的 ESM 和 `.d.ts`。核心独立于 Node/DOM/微信平台；微信打包与真机适配尚未实现。Playwright 仅用于网页开发测试。
+`npm run build` 生成 `dist/` 的 ESM 和 `.d.ts`。核心独立于 Node/DOM/微信平台；微信客户端通过 esbuild 单独打包。Playwright 仅为开发测试依赖，不进入客户端。
 
 ## 使用核心
 
@@ -94,4 +111,4 @@ npm run bank -- --verify artifacts/bank.json
 - [开发进度与测量记录](docs/progress.md)
 - [协作规范](AGENTS.md)
 
-已实现规则、精确求解、解释性逻辑、确定性出题、发布复核、本地题库工具和可玩的网页版。微信小游戏与 iOS 适配属于后续阶段。难度是待真人标定的 v1 模型，不保证最少线索、视觉对称、指定等级命中或任意种子均在预算内完成。
+已实现规则、精确求解、解释性逻辑、确定性出题、发布复核、本地题库工具、可玩的网页版及微信小游戏工程。微信真机验收、平台发布与 iOS 适配仍待后续。难度是待真人标定的 v1 模型，不保证最少线索、视觉对称、指定等级命中或任意种子均在预算内完成。

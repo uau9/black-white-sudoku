@@ -1,0 +1,37 @@
+name: WeChat package
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run build:wechat
+      - run: npm run test:wechat
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:wechat:browser
+      - run: python3 scripts/package-wechat.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: black-white-sudoku-wechat-1.0.0
+          path: |
+            artifacts/black-white-sudoku-wechat-1.0.0.zip
+            artifacts/black-white-sudoku-wechat-1.0.0.zip.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wechat-canvas-screenshots
+          path: test-results/wechat-*.png
+          if-no-files-found: ignore

@@ -23,9 +23,14 @@
     "build:web": "npm run build && node scripts/build-web.mjs",
     "test:web": "npm run build && node --test --experimental-test-isolation=none test/session.test.mjs test/hint-view.test.mjs",
     "serve:web": "python3 -m http.server 3000 --directory site --bind 0.0.0.0",
-    "test:browser": "node scripts/test-browser.mjs"
+    "test:browser": "node scripts/test-browser.mjs",
+    "build:wechat": "npm run build && node scripts/build-wechat.mjs",
+    "test:wechat": "node --test --experimental-test-isolation=none test/wechat/*.test.mjs",
+    "package:wechat": "npm run build:wechat && python3 scripts/package-wechat.py",
+    "test:wechat:browser": "node scripts/test-wechat-browser.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "playwright": "1.58.2",
     "typescript": "5.9.3"
   }

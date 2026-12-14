@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { layout } from '../../wechat/src/layout.mjs';
+import { solve, verifyPublished } from '../../dist/index.js';
+import { bootBundle, mockWx } from './mock.mjs';
+import { WechatGame, STORAGE_KEY } from '../../wechat/src/game.mjs';
+
+const root = 'build/black-white-sudoku-wechat-1.0.0';
+const bank = JSON.parse(await readFile('web/puzzles.json','utf8'));
+const geometry = (m, hint = false) => {
+  const i = m.api.getWindowInfo(); return layout(i.windowWidth,i.windowHeight,i.safeArea.top,i.windowHeight-i.safeArea.bottom,hint);
+};
+function button(m, id, hint = false) { const r = geometry(m,hint).buttons.find(b => b.id === id); m.tap(r.x+r.w/2,r.y+r.h/2); }
+function cell(m, index, hint = false) { const s = m.saved().session, b = geometry(m,hint).board, k = b.w/s.size; m.tap(b.x+(index%s.size+.5)*k,b.y+(Math.floor(index/s.size)+.5)*k); }
+
+test('ready package has correct native config, independent worker and verified file hashes',async()=>{
+  const manifest = JSON.parse(await readFile(`${root}/manifest.json`));
+  assert.equal(manifest.version,'1.0.0'); assert.equal(manifest.puzzleCount,38); assert.ok(manifest.totalBytes<4*1024*1024);
+  const project = JSON.parse(await readFile(`${root}/project.config.json`)); assert.equal(project.compileType,'minigame');
+  manifest.appidConfigured ? assert.match(project.appid,/^wx[a-f\d]{16}$/i) : assert.equal(project.appid,'touristappid');
+  const config = JSON.parse(await readFile(`${root}/game.json`)); assert.equal(config.workers,'workers'); assert.equal(config.deviceOrientation,'portrait');
+  for(const [file,entry] of Object.entries(manifest.files)) {
+    const body = await readFile(`${root}/${file}`); assert.equal(body.length,entry.bytes); assert.equal(createHash('sha256').update(body).digest('hex'),entry.sha256);
+  }
+  for(const file of ['game.js','workers/logic.js']) assert.doesNotMatch(await readFile(`${root}/${file}`,'utf8'),/\bdocument\.|\blocalStorage\.|\bfetch\(|require\(['"](?:node:|\.\.)/);
+});
+test('portrait phones and safe areas keep full board, toolbar and hint body in bounds',()=>{
+  for(const [w,h,top,bottom] of [[320,568,20,0],[375,667,20,0],[390,844,47,34],[430,932,59,34],[768,1024,24,20]]) for(const hint of [false,true]) {
+    const l = layout(w,h,top,bottom,hint);
+    assert.ok(l.board.x>=0&&l.board.y>=top&&l.board.x+l.board.w<=w&&l.board.y+l.board.h<h-bottom);
+    for(const r of l.buttons) assert.ok(r.y+r.h<h-bottom&&r.x+r.w<=w);
+    if(hint) { assert.ok(l.panel.y>l.buttons[0].y+l.buttons[0].h); assert.ok(l.panelBody.h>20); assert.ok(l.apply.y+l.apply.h<=h-bottom); }
+  }
+});
+test('actual game.js boots without DOM, supports older engines, touch input and whole-piece return',()=>{
+  const m = bootBundle({oldEngine:true});
+  assert.equal(m.saved().session.size,6); assert.ok(m.drawCalls>100);
+  const p = m.saved().puzzle, i = p.clues.cells.indexOf(-1), given = p.clues.cells.findIndex(v=>v!==-1);
+  cell(m,given); assert.deepEqual(m.saved().session.cells,p.clues.cells);
+  cell(m,i); assert.equal(m.saved().session.cells[i],0); cell(m,i); assert.equal(m.saved().session.cells[i],1);
+  button(m,'undo'); assert.equal(m.saved().session.cells[i],-1); button(m,'redo'); assert.equal(m.saved().session.cells[i],1);
+  const l = geometry(m); m.tap(l.width-60,l.metricsY); assert.equal(m.saved().digits,true);
+  const restore = bootBundle({raw:m.saved()}); assert.deepEqual(restore.saved(),m.saved());
+});
+test('app hide/show excludes background time and persists the last active interval',()=>{
+  const m = bootBundle(); m.time+=1250; m.ticks[0](); assert.equal(m.saved().session.elapsedMs,0); // timed autosave is every 5s
+  m.time+=750; m.handlers.Hide(); assert.equal(m.saved().session.elapsedMs,2000);
+  m.time+=60000; m.handlers.Show(); m.time+=500; m.handlers.Hide(); assert.equal(m.saved().session.elapsedMs,2500);
+});
+test('native worker gives real logical hints and audited new puzzles, including daily and size actions',()=>{
+  const m = bootBundle({oldEngine:true}); button(m,'hint');
+  assert.equal(m.saved().session.hints,1);
+  const l = geometry(m,true); m.tap(l.apply.x+10,l.apply.y+12); assert.ok(m.saved().session.history.length);
+  m.tap(l.close.x+10,l.close.y+12);
+  m.tap(l.width-60,l.tabsY+12); m.choose(0); m.confirm(); assert.equal(m.saved().session.size,4);
+  const id = m.saved().puzzle.id; button(m,'new'); assert.notEqual(m.saved().puzzle.id,id); verifyPublished(m.saved().puzzle);
+  const normal = geometry(m); m.tap(140,normal.tabsY+12); assert.equal(m.saved().session.kind,'daily');
+  assert.equal(m.saved().session.date,'2026-12-14'); assert.ok(m.threads.every(t=>t.dead));
+});
+test('cancel ignores late worker results and preserves the old board',()=>{
+  const m = bootBundle({deferWorker:true}); const original=m.saved(); button(m,'new');
+  const b=geometry(m).board; m.tap(b.x+b.w/2,b.y+b.h/2+20);
+  m.threads[0].flush(true); assert.deepEqual(m.saved().session.cells,original.session.cells); assert.equal(m.saved().puzzle.id,original.puzzle.id);
+});
+test('unavailable workers, corrupt storage and failed backups keep a usable or protected game',()=>{
+  const m = bootBundle({workerFail:true}); const id=m.saved().puzzle.id; button(m,'hint'); assert.match(m.modals.at(-1).title,/推理/); assert.equal(m.saved().puzzle.id,id);
+  const corrupt=bootBundle({raw:{bad:true}}); assert.equal(corrupt.saved().session.size,6); assert.ok([...corrupt.storage.keys()].some(k=>k.includes('.backup.')));
+  const protectedGame=bootBundle({raw:{bad:true},writeFail:true}); assert.deepEqual(protectedGame.storage.get(STORAGE_KEY),{bad:true}); assert.ok(protectedGame.drawCalls>100);
+  const noStorage=bootBundle({writeFail:true}); assert.ok(noStorage.drawCalls>100);
+});
+test('completion modal is visible through native API and scoring remains idempotent',()=>{
+  const m=bootBundle(); let l=geometry(m); m.tap(l.width-60,l.tabsY+12); m.choose(0);
+  const p=m.saved().puzzle, solution=solve(p.clues).solutions[0];
+  for(let i=0;i<solution.cells.length;i++) if(p.clues.cells[i]===-1) {
+    if(solution.cells[i]===1) {cell(m,i);cell(m,i);} else cell(m,i);
+  }
+  assert.equal(m.saved().session.complete,true); assert.match(m.modals.at(-1).title,/解开/); assert.equal(Object.keys(m.saved().records).length,1);
+  m.confirm(false); button(m,'undo'); button(m,'redo'); assert.equal(Object.keys(m.saved().records).length,1);
+});
+test('scrolling long hint details does not move the board',()=>{
+  const m=mockWx(); let now=0;
+  const game=new WechatGame(m.api,bank,{now:()=>now,schedule:()=>0}).start();
+  game.action('hint'); const before={...game.ui.board}, body=game.ui.panelBody;
+  game.touchStart({touches:[{clientX:body.x+10,clientY:body.y+body.h-5}]});
+  game.touchMove({touches:[{clientX:body.x+10,clientY:body.y-100}]}); game.touchEnd();
+  assert.ok(game.hintScroll>0); assert.deepEqual(game.ui.board,before); game.destroy();
+});

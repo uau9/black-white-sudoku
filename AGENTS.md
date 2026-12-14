@@ -1,6 +1,8 @@
 # 项目协作规范
 
 - 第一阶段算法已完成；当前用户授权开发可玩的 GitHub Pages 网页版并发布到 uau9/black-white-sudoku。后续发布不改变仓库私有/公开设置。
+- 用户追加微信小游戏 1.0.0 工程下载包。原生客户端在 wechat/，不得用网页壳代替；构建包必须含 game.js/game.json/project.config.json 和独立 Worker。没有 AppID 时使用占位配置并明确真机/平台验收未完成，不虚报正式发布。
+- 微信修改运行 npm run check、npm run build:wechat、npm run test:wechat 及 Canvas 浏览器测试；打包后校验 ZIP 和 SHA-256。src/ 保持平台独立。
 - 网页在 web/；核心 src/ 继续保持平台独立。部署资产使用相对路径，必须验证 /black-white-sudoku/ 子路径。
 - 网页修改运行 npm run check、npm run test:web、npm run build:web；发布前完成浏览器交互及手机布局测试。
 - 先阅读 README.md、docs/requirements.md、docs/architecture.md、docs/progress.md。

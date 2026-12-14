@@ -2,6 +2,8 @@
 
 2026-12-13 网页阶段补充：首个客户端采用原生 HTML/CSS/ES Modules，Web Worker 隔离生成/提示，localStorage 提供单局存档和本机成绩；部署到 GitHub Pages。细节见 [网页版架构与发布](web.md)。以下保留第一阶段的核心设计记录。
 
+2026-12-14 微信阶段补充：`wechat/src/` 使用原生 `wx.createCanvas` 与触摸事件，不依赖网页/WebView。复用纯函数 `web/session.mjs`、`web/hint-view.mjs` 和 `src/`；esbuild 0.25.12 将主入口和 Worker 分别打包为独立 ES2017 文件，Worker 不引用根目录或 wx API。`wx.getStorageSync/setStorageSync` 保存单局与成绩；隐藏时暂停计时、取消任务并保存。Canvas 安全区布局在提示状态固定棋盘、单独滚动说明。打包脚本重新审核全部题目，输出微信配置、说明及文件摘要，再生成 ZIP。微信配置使用 `compileType: minigame`；AppID 在导入时配置。当前验证使用接口模拟和真实浏览器 Canvas，不能替代微信开发者工具/真机验收。
+
 ## 选择
 
 TypeScript strict + ES2020，零运行时依赖；Node 内置 test/assert 用于测试，TypeScript 为唯一开发依赖。相较 Python，TS 可直接复用到小游戏与网页；相较直接绑定游戏引擎，本阶段纯库更便于验证。界面引擎暂不锁定，后续用最小微信 Canvas/引擎原型比较包体、触摸、无障碍及性能。iOS 可采用 Web 容器，若原生重写则共享题库协议与测试向量。
