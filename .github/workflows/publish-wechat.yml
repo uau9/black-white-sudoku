@@ -66,7 +66,10 @@ jobs:
           script: |
             const fs = require('fs'), crypto = require('crypto');
             const tag = 'wechat-v1.0.0', base = 'black-white-sudoku-wechat-1.0.0.zip';
-            const {data: release} = await github.rest.repos.getReleaseByTag({...context.repo, tag});
+            // Drafts do not have a published tag yet; the tag endpoint returns 404.
+            const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+            const release = releases.find(r => r.tag_name === tag);
+            if (!release) throw Error('Prepare a matching release draft first');
             const zipHash = crypto.createHash('sha256').update(fs.readFileSync('release/' + base)).digest('hex');
             if (!release.draft || release.target_commitish !== process.env.SOURCE_REVISION || !release.body.includes(zipHash) || !release.body.includes(process.env.SOURCE_REVISION)) throw Error('Prepared draft must match the verified build');
             for (const name of [base, base + '.sha256']) {
