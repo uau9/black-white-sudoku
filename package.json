@@ -21,7 +21,7 @@
     "bank": "npm run build && node scripts/bank.mjs",
     "prepare:web-bank": "npm run build && node scripts/web-bank.mjs",
     "build:web": "npm run build && node scripts/build-web.mjs",
-    "test:web": "npm run build && node --test --experimental-test-isolation=none test/session.test.mjs",
+    "test:web": "npm run build && node --test --experimental-test-isolation=none test/session.test.mjs test/hint-view.test.mjs",
     "serve:web": "python3 -m http.server 3000 --directory site --bind 0.0.0.0",
     "test:browser": "node scripts/test-browser.mjs"
   },

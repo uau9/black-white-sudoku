@@ -5,3 +5,77 @@
 @media(max-width:700px){.site-header,main,footer{width:calc(100% - 32px)}.site-header{height:75px}.brand{font-size:16px}.brand small{display:inline;font-size:8px;margin-left:3px}nav{gap:17px;font-size:11px}.intro{padding:28px 3px 24px}.eyebrow{font-size:9px;margin-bottom:10px}h1{font-size:36px;letter-spacing:2px}.intro-copy{font-size:11px;letter-spacing:0;margin-top:11px}.intro-note{display:none}.layout{grid-template-columns:1fr;gap:24px}.game-card{padding:19px 18px 17px;border-radius:16px}.saved{display:block;font-size:9px}.tabs button{font-size:11px;padding:8px 11px}.game-heading{padding:23px 0 18px}.game-heading h2{font-size:24px}.game-heading p{font-size:10px}.size-label{font-size:9px}.size-label select{font-size:11px;padding:7px}.game-metrics{gap:18px}.game-actions{flex-wrap:nowrap;gap:7px}.history-actions{gap:4px;margin-right:auto}.history-actions button{height:34px;width:30px;font-size:20px}.hint-button,.primary-button{padding:10px 11px;font-size:11px;gap:6px}.hint-button>span{font-size:16px}.piece{font-size:clamp(10px,3.4vw,23px)}.sidebar{display:flex;flex-direction:column;gap:20px;padding:0 3px}.hint-card{order:-1;margin:0;padding:20px}.rules-card{padding:4px 3px 0}.rules-list{display:grid;grid-template-columns:1fr;gap:0;margin-top:18px}.rules-list li{padding:15px 0}.rules-list p{font-size:12px}.rules-list h3{font-size:13px}.rule-symbols{display:none}.section-copy{font-size:12px}.rules-card .eyebrow{margin-bottom:10px}.hint-card h2{font-size:15px}.hint-card>p{font-size:12px}.hint-eyebrow{font-size:11px}.personal-stats{padding:0 3px 4px}.personal-stats p>span{display:inline;margin-left:15px}footer{font-size:9px;flex-direction:column;gap:10px;margin-top:28px;padding:22px 3px 25px}.board-caption{font-size:9px}.interaction-note{font-size:9px}.status{font-size:10px}}
 @media(max-width:360px){.site-header,main,footer{width:calc(100% - 20px)}.game-card{padding:16px 12px}.brand small{display:none}.game-actions{gap:5px}.history-actions button{width:28px}.hint-button,.primary-button{padding:10px 9px}.saved{font-size:8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation-duration:3s!important}}
+
+/* Explain an actual engine step beside the same board. */
+.hint-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hint-panel-heading .hint-eyebrow{flex:1;gap:12px;margin-bottom:0}
+.close-hint{flex:none;padding:7px 0 7px 8px;font-size:11px;color:#526b43;white-space:nowrap}
+.hint-scroll{margin-top:15px;min-height:0}
+.hint-scroll>p{font-size:12px;line-height:1.9;color:#657957;margin:10px 0 0}
+.hint-steps{padding-left:21px;margin:18px 0;font-size:12px;color:#526b43}
+.hint-steps li{padding-left:3px;margin:12px 0}
+.hint-steps strong{font-size:11px;font-weight:600}
+.hint-steps p{line-height:1.85;margin:5px 0 0;color:#667b58}
+.diagram-legend{font-size:10px;line-height:1.7;color:#78896c}
+.hint-diagram{margin:15px 0}
+.hint-diagram figcaption{font-size:10px;color:#607652;line-height:1.6;margin-bottom:6px}
+.hint-strip{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:2px}
+.mini-cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:4px 1px 6px;border:1px solid #d9e2ce;border-radius:4px;background:#f6f9f1;min-width:0}
+.mini-coordinate{font-size:8px;line-height:1;color:#89947e}
+.mini-evidence{background:#dae7cb}
+.mini-target{border:2px solid #6a8b53;background:#e5f0db;padding-top:3px;padding-bottom:5px}
+.mini-piece{display:flex;align-items:center;justify-content:center;border-radius:50%;width:min(22px,80%);aspect-ratio:1;font-size:10px}
+.mini-piece.black{background:#293329;color:white}
+.mini-piece.white{background:#fff;border:1px solid #9aab89;color:#34402e}
+.mini-empty{height:22px;line-height:22px;color:#718760;font-size:13px}
+.assumption .mini-target{border-style:dashed;border-color:#b68c68;background:#f5ebdd}
+.hint-proof{font-size:11px;line-height:1.9;border-top:1px solid #ccd9bf;padding-top:13px;margin-top:16px;color:#607652}
+.hint-proof summary{cursor:pointer;font-weight:600}
+.hint-proof ol{padding-left:23px}.hint-proof li{margin:10px 0}
+.win-banner{display:flex;align-items:center;gap:12px;border:1px solid #cddfbd;background:#ecf5e5;border-radius:10px;padding:14px;margin-bottom:18px;color:#406536}
+.win-banner>span{font-size:25px}.win-banner strong{font-size:15px}.win-banner p{font-size:10px;line-height:1.6;margin:5px 0 0;color:#6e865e}
+.win-banner button{margin-left:auto;font-size:11px;white-space:nowrap;color:#466f37}
+.win-dialog{max-width:440px;padding:34px 28px 25px;text-align:center;border:2px solid #cbddbb;box-shadow:0 20px 90px #19281040;max-height:calc(100dvh - 32px);overflow-y:auto;animation:win-arrive .3s ease-out}
+.win-dialog::backdrop{background:#1d2c2399;backdrop-filter:blur(5px)}
+.win-emblem{height:76px;width:76px;display:grid;place-items:center;border-radius:50%;background:#e3f0d9;border:6px solid #eff6e9;color:#4d783a;font-size:37px;margin:0 auto 20px;box-shadow:0 0 0 1px #c6dab6}
+.win-dialog .eyebrow{justify-content:center;margin-bottom:10px}.win-dialog h2{font-size:29px;color:#344c2d;font-weight:650;letter-spacing:1px}
+.win-dialog #win-summary{font-size:12px;line-height:1.9;color:#7a8b6c;margin:13px 0 0}
+.win-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:25px 0;background:#eef3e8;border-radius:10px;padding:18px 5px}
+.win-stats>div{display:flex;flex-direction:column;gap:10px}.win-stats span{font-size:10px;color:#829172}.win-stats strong{font-size:19px;color:#4d663f;font-weight:550;font-variant-numeric:tabular-nums}
+.win-dialog>button{display:block;width:100%;padding:13px;font-size:13px}.win-dialog #win-dismiss{margin-top:8px;color:#79896b}
+@keyframes win-arrive{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:700px), (max-width:1000px) and (max-height:500px){
+  html.hint-mode,body.hint-mode{overflow:hidden;overscroll-behavior:none}
+  body.hint-mode{height:100vh;height:100dvh}
+  body.hint-mode>.site-header,body.hint-mode .intro,body.hint-mode>footer{display:none}
+  body.hint-mode main{width:100%;margin:0;height:100%;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+  body.hint-mode .layout{height:100%;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+  body.hint-mode .game-card{flex:none;padding:8px 10px;border-radius:12px;min-height:0}
+  body.hint-mode .game-topline,body.hint-mode .game-heading p,body.hint-mode .size-label,body.hint-mode .board-caption,body.hint-mode .interaction-note,body.hint-mode .status{display:none}
+  body.hint-mode .game-heading{padding:0 0 3px;min-height:20px}
+  body.hint-mode .game-heading h2{font-size:15px;line-height:1.2}
+  body.hint-mode .game-metrics{padding:0 0 6px;font-size:10px;line-height:16px}
+  body.hint-mode .game-metrics strong{font-size:11px}
+  body.hint-mode .board{width:min(100%,38vh);width:min(100%,38dvh);margin:0 auto;border-radius:7px}
+  body.hint-mode .piece{font-size:clamp(9px,2.8vw,18px)}
+  body.hint-mode .game-actions{margin-top:7px}
+  body.hint-mode .game-actions button{padding-top:8px;padding-bottom:8px}
+  body.hint-mode .sidebar{flex:1;min-height:0;display:flex;padding:0;gap:0}
+  body.hint-mode .rules-card,body.hint-mode .personal-stats{display:none}
+  body.hint-mode .hint-card{flex:1;min-height:0;display:flex;flex-direction:column;padding:12px 14px;margin:0;overflow:hidden;border-radius:12px}
+  body.hint-mode .hint-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin-top:10px;padding-right:3px}
+  body.hint-mode .apply-hint{flex:none;padding:11px 0 0;margin-top:10px;min-height:33px}
+  body.hint-mode .hint-card h2{font-size:14px;line-height:1.4}
+  body.hint-mode .hint-scroll>p{line-height:1.7;margin-top:5px}
+  body.hint-mode .hint-target{margin-top:6px;line-height:1.5}
+  body.hint-mode .hint-diagram{margin:8px 0}
+  body.hint-mode .hint-eyebrow{font-size:10px}
+  .win-banner{padding:12px;gap:9px}.win-banner strong{font-size:14px}.win-banner p{font-size:9px}.win-banner button{font-size:10px}
+}
+@media(max-width:700px) and (max-height:520px), (max-width:1000px) and (max-height:500px){
+  body.hint-mode .board{width:min(100%,33vh);width:min(100%,33dvh)}
+  body.hint-mode .game-heading{display:none}
+  body.hint-mode .hint-card{padding:8px 12px}
+  body.hint-mode .hint-scroll{margin-top:5px}
+}
+@media(prefers-reduced-motion:reduce){.win-dialog{animation:none!important}}

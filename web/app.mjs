@@ -1,14 +1,17 @@
 import { createBoard, validate, puzzleId, verifyPublished } from '../dist/index.js';
 import { newSession, play, undo, redo, restoreSession, dailyPuzzle, utcDate, recordCompletion } from './session.mjs';
+import { explainHint, cellName, colourName } from './hint-view.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'takuzu.web.v1';
+const mobileHintQuery = '(max-width:700px), (max-width:1000px) and (max-height:500px)';
 const levels = { easy: '轻松入门', medium: '细致推理', hard: '深度思考' };
 const names = { 'no-triple': '从「不能三连」出发', balance: '从「黑白平衡」出发', uniqueness: '从「行列互异」出发',
   'line-consensus': '看看所有合法的行列补全', contradiction: '试一个假设，排除不可能' };
 let bank, puzzle, session, records = {}, display = 'pieces', selected = -1, pending = null, busy = null;
 let lastTick = performance.now(), lastSave = 0, storageAvailable = true, wasVisible = !document.hidden;
 let corruptSaveProtected = false;
+let hintOpen = false, hintScrollY = 0;
 
 function formatTime(ms) {
   const seconds = Math.floor(ms / 1000);
@@ -35,6 +38,64 @@ function resetHint() {
   pending = null; $('hint-title').textContent = '卡住了，也没关系。';
   $('hint-text').textContent = '点击「逻辑提示」，从一条规则出发，看看下一步为什么能这样填。';
   $('hint-target').hidden = true; $('apply-hint').hidden = true;
+  $('hint-details').hidden = true; $('hint-details').replaceChildren();
+}
+function setHintMode(open) {
+  if (open === hintOpen) return;
+  const mobile = matchMedia(mobileHintQuery).matches;
+  if (open) hintScrollY = window.scrollY;
+  hintOpen = open;
+  document.body.classList.toggle('hint-mode', open);
+  document.documentElement.classList.toggle('hint-mode', open);
+  $('close-hint').hidden = !open;
+  if (mobile) window.scrollTo(0, open ? 0 : hintScrollY);
+}
+function element(tag, className, text) {
+  const node = document.createElement(tag); node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function renderExplanation() {
+  const model = explainHint(createBoard(session.size, session.cells), pending);
+  const container = $('hint-details'), proofOpen = container.querySelector('details')?.open;
+  const scroll = document.querySelector('.hint-scroll'), scrollTop = scroll.scrollTop;
+  container.replaceChildren(); container.hidden = false;
+  const steps = element('ol', 'hint-steps');
+  model.steps.forEach((text, i) => {
+    const li = element('li', ''); li.append(element('strong', '', ['观察条件', '一步推理', '确定答案'][i]), element('p', '', text)); steps.append(li);
+  });
+  // Put the suggested piece diagram first, so a short phone viewport shows an
+  // actual illustration immediately; the complete derivation remains scrollable.
+  const diagrams = [model.diagrams.at(-1), ...model.diagrams.slice(0, -1)];
+  for (const [i, d] of diagrams.entries()) {
+    const figure = element('figure', `hint-diagram${d.cells[0]?.assumed ? ' assumption' : ''}`);
+    figure.append(element('figcaption', '', i === 0 ? '图示 · 高亮格是这一步的答案' : d.label));
+    const strip = element('div', 'hint-strip'); strip.style.setProperty('--count', d.cells.length);
+    for (const c of d.cells) {
+      const mini = element('span', `mini-cell${c.target ? ' mini-target' : ''}${c.evidence ? ' mini-evidence' : ''}`);
+      mini.setAttribute('aria-label', `${cellName(c.position)}，${c.value === -1 ? '空格' : colourName(c.value)}`);
+      mini.append(element('small', 'mini-coordinate', String((pending.axis === 'column' ? c.position.row : c.position.column) + 1)));
+      mini.append(element('span', c.value === -1 ? 'mini-empty' : `mini-piece ${c.value === 0 ? 'white' : 'black'}`, c.value === -1 ? (c.target ? '?' : '·') : display === 'digits' ? String(c.value) : ''));
+      strip.append(mini);
+    }
+    figure.append(strip); container.append(figure);
+  }
+  container.append(element('p', 'diagram-legend', '边框高亮是待填格，浅绿色是推理依据；上方数字对应原棋盘位置。'), steps);
+  if (model.proof.length) {
+    const details = element('details', 'hint-proof'); details.open = !!proofOpen;
+    details.append(element('summary', '', `展开反证详解（${pending.proof.steps.length} 步）`));
+    const ol = element('ol', ''); model.proof.forEach(text => ol.append(element('li', '', text))); details.append(ol); container.append(details);
+  }
+  scroll.scrollTop = scrollTop;
+}
+function showWin() {
+  setHintMode(false);
+  $('win-time').textContent = formatTime(session.elapsedMs);
+  $('win-hints').textContent = `${session.hints} 次`;
+  $('win-size').textContent = `${session.size} × ${session.size}`;
+  $('win-summary').textContent = session.kind === 'daily' ? `${session.date} 的每日挑战，完成了！` : '棋盘已填满，所有规则均满足。这份专注值得庆祝。';
+  $('win-next').textContent = session.kind === 'daily' ? '回到自由练习 →' : '再来一局 →';
+  if (!$('win-dialog').open) $('win-dialog').showModal();
 }
 function render() {
   if (!session) return;
@@ -82,6 +143,8 @@ function render() {
   $('display-mode').setAttribute('aria-pressed', String(display === 'digits'));
   $('display-mode').setAttribute('aria-label', display === 'digits' ? '切换为黑白棋子显示' : '切换为01数字显示');
   $('hint-count').textContent = `${session.hints} 次提示`;
+  $('win-banner').hidden = !session.complete;
+  if (pending) renderExplanation();
   const entries = Object.values(records);
   $('completed-count').textContent = entries.length;
   const times = entries.filter(r => r.size === n && r.hints === 0).map(r => r.elapsedMs);
@@ -92,12 +155,15 @@ function render() {
   tick();
 }
 function start(p, kind = 'practice', date = null) {
+  setHintMode(false);
   tick(); puzzle = p; session = newSession(p, kind, date);
   selected = p.clues.cells.indexOf(-1); resetHint(); render(); save();
 }
 function update(next) {
   if (next === session) return;
+  const won = !session.complete && next.complete;
   session = next; resetHint(); records = recordCompletion(records, session); render(); save();
+  if (won) showWin();
 }
 function enter(index, value) {
   if (busy) return;
@@ -168,11 +234,13 @@ $('board').addEventListener('keydown', event => {
   }
 });
 document.addEventListener('keydown', event => {
-  if (!session || busy || $('confirm-dialog').open || !event.ctrlKey && !event.metaKey || event.key.toLowerCase() !== 'z') return;
-  event.preventDefault(); tick(); update(event.shiftKey ? redo(session) : undo(session));
+  if (!session || busy || $('confirm-dialog').open || $('win-dialog').open || !event.ctrlKey && !event.metaKey || event.key.toLowerCase() !== 'z') return;
+  event.preventDefault(); event.shiftKey ? repeatPiece() : removePiece();
 });
-$('undo').onclick = () => { tick(); update(undo(session)); };
-$('redo').onclick = () => { tick(); update(redo(session)); };
+function removePiece() { tick(); selected = session.history.at(-1)?.index ?? selected; update(undo(session)); }
+function repeatPiece() { tick(); selected = session.future.at(-1)?.index ?? selected; update(redo(session)); }
+$('undo').onclick = removePiece;
+$('redo').onclick = repeatPiece;
 $('display-mode').onclick = () => { display = display === 'pieces' ? 'digits' : 'pieces'; render(); save(); };
 $('restart').onclick = async () => { if (await confirmChange('重新开始这一题？', '棋盘将恢复到初始线索，计时和提示次数归零。')) start(puzzle, session.kind, session.date); };
 $('new-game').onclick = generate;
@@ -188,6 +256,7 @@ $('daily').onclick = async () => {
 };
 $('cancel-work').onclick = stopWork;
 $('hint-button').onclick = async () => {
+  setHintMode(true);
   try {
     const { result } = await runWork('hint', { size: session.size, cells: session.cells });
     if (result.status === 'hint') {
@@ -195,7 +264,6 @@ $('hint-button').onclick = async () => {
       $('hint-text').textContent = pending.explanation;
       $('hint-target').textContent = `第 ${pending.target.row + 1} 行 · 第 ${pending.target.column + 1} 列 → ${pending.value === 0 ? '白色（0）' : '黑色（1）'}`;
       $('hint-target').hidden = false; $('apply-hint').hidden = false; render(); save();
-      if (matchMedia('(max-width:700px)').matches) $('hint-title').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
       resetHint(); $('hint-title').textContent = '先回头检查一下。';
       $('hint-text').textContent = ['contradiction', 'impossible'].includes(result.status) ? '当前落子无法补成合法棋盘。试着撤销最近的落子，回到确定的一步，再继续推理。' : '现有逻辑规则暂时找不到确定的一步。可以重新检查条件，或稍后再来。';
@@ -203,8 +271,16 @@ $('hint-button').onclick = async () => {
   } catch (error) { if (error.message !== 'cancelled') status(error.message, 'error'); }
 };
 $('apply-hint').onclick = () => { if (pending) enter(pending.target.row * session.size + pending.target.column, pending.value); };
+$('close-hint').onclick = () => { if (busy?.type === 'hint') stopWork(); resetHint(); setHintMode(false); render(); };
+$('view-result').onclick = showWin;
+$('win-dismiss').onclick = () => $('win-dialog').close();
+$('win-next').onclick = () => {
+  $('win-dialog').close();
+  if (session.kind === 'daily') start(bank.practice[6][0]); else generate();
+};
 document.addEventListener('visibilitychange', () => { tick(); save(); });
 window.addEventListener('pagehide', () => { tick(); save(); });
+window.addEventListener('resize', () => { if (hintOpen && matchMedia(mobileHintQuery).matches) window.scrollTo(0, 0); });
 setInterval(() => { tick(); if (performance.now() - lastSave > 5000) { save(); lastSave = performance.now(); } }, 1000);
 
 try {
