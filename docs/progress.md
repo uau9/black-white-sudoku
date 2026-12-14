@@ -8,6 +8,7 @@
 - `npm run check`：核心及共享状态/提示 23 项通过。`npm run build:wechat`：38 题重新审核唯一解、逻辑可完成与无答案数据；包体约 110 KiB（解压后的业务文件，不含 manifest）。`npm run test:wechat`：9 项通过，包含实际已打包入口启动、旧 JS 特性兼容、存档损坏保护、隐藏计时、真实 Worker 算法、取消/迟到响应、完成/幂等成绩及安全区布局。
 - `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:wechat:browser`：通过。实际打包 game.js 在真实 Canvas 与浏览器 Worker 中启动，检查触摸返回/重做、恢复、换尺寸、4 阶合法完成弹窗/横幅、真实逻辑提示应用/滑动及 320×568、375×812、390×844、430×932 手机画面。无页面异常。已查看 test-results/wechat-home.png、wechat-hint.png、wechat-complete.png。测试发现默认计时器被对象调用绑定导致启动异常，已改为包装函数并在真实 Canvas 中回归。
 - 新增 `WeChat package` CI：核心检查、原生打包、9 项接口测试、Canvas 浏览器回归后才生成 ZIP 与校验文件，并上传工程包和截图为工作流产物。最终交付 ZIP 完整性、SHA-256 和远程发布记录在交付后补充。
+- 实现提交 aa16b20 的远端 [WeChat package run 49341367212](https://github.com/uau9/black-white-sudoku/actions/runs/49341367212) 全部成功；Node 22/24 的 core-check run 49341367386 及 Pages run 49341367413（含浏览器回归与部署）全部成功。Cloud 直传附件被上传域名的网络规则拒绝，增加手动 `Publish verified WeChat package` 工作流：只接收 main 上成功的微信包流水线，核对 ZIP、源提交及逐文件摘要后附到已准备的匹配草稿，不重建或替换未经验证的资产。
 - 尚未验证：微信开发者工具编译、微信 iOS/Android 真机预览、微信审核。需要 AppID 拥有者完成 M5；不能以接口模拟测试代替。已知限制为本机存档、不与网页互通、每日 31 题循环、大尺寸生成可耗时/可取消、无云同步。详见 [包内使用说明](../wechat/使用说明.md) 和 [验收范围](../wechat/验收说明.md)。
 
 ## 网页交互修正（2026-12-14）

@@ -1,0 +1,81 @@
+name: Publish verified WeChat package
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful WeChat package run on main
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: release-wechat-1.0.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify build provenance
+        id: build
+        uses: actions/github-script@v7
+        env:
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        with:
+          script: |
+            const id = process.env.BUILD_RUN_ID;
+            if (!/^\d+$/.test(id)) throw Error('Invalid build run ID');
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(id)});
+            if (run.path !== '.github/workflows/wechat.yml' || run.head_branch !== 'main' || run.event !== 'push' || run.status !== 'completed' || run.conclusion !== 'success') throw Error('Require a successful main-branch WeChat package build');
+            core.setOutput('source_sha', run.head_sha);
+      - uses: actions/download-artifact@v4
+        with:
+          name: black-white-sudoku-wechat-1.0.0
+          path: release
+          run-id: ${{ inputs.build_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify ZIP and source manifest
+        env:
+          SOURCE_REVISION: ${{ steps.build.outputs.source_sha }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          from zipfile import ZipFile
+          base = 'black-white-sudoku-wechat-1.0.0'
+          archive = Path('release') / (base + '.zip')
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert (archive.parent / (archive.name + '.sha256')).read_text().split() == [digest, archive.name]
+          with ZipFile(archive) as z:
+              assert z.testzip() is None
+              manifest = json.loads(z.read(base + '/manifest.json'))
+              assert manifest['sourceRevision'] == os.environ['SOURCE_REVISION']
+              assert manifest['version'] == '1.0.0' and manifest['platform'] == 'wechat-minigame'
+              assert not manifest['appidConfigured'] and manifest['puzzleCount'] == 38
+              assert set(z.namelist()) == {base + '/manifest.json', *(base + '/' + p for p in manifest['files'])}
+              for name, meta in manifest['files'].items():
+                  data = z.read(base + '/' + name)
+                  assert len(data) == meta['bytes'] and hashlib.sha256(data).hexdigest() == meta['sha256']
+          print('Verified source', manifest['sourceRevision'], 'SHA-256', digest)
+          PY
+      - name: Attach verified files and publish prepared draft
+        uses: actions/github-script@v7
+        env:
+          SOURCE_REVISION: ${{ steps.build.outputs.source_sha }}
+        with:
+          script: |
+            const fs = require('fs'), crypto = require('crypto');
+            const tag = 'wechat-v1.0.0', base = 'black-white-sudoku-wechat-1.0.0.zip';
+            const {data: release} = await github.rest.repos.getReleaseByTag({...context.repo, tag});
+            const zipHash = crypto.createHash('sha256').update(fs.readFileSync('release/' + base)).digest('hex');
+            if (!release.draft || release.target_commitish !== process.env.SOURCE_REVISION || !release.body.includes(zipHash) || !release.body.includes(process.env.SOURCE_REVISION)) throw Error('Prepared draft must match the verified build');
+            for (const name of [base, base + '.sha256']) {
+              const data = fs.readFileSync('release/' + name);
+              const digest = 'sha256:' + crypto.createHash('sha256').update(data).digest('hex');
+              const existing = release.assets.find(a => a.name === name);
+              if (existing) {
+                if (existing.digest !== digest || existing.size !== data.length) throw Error('Existing asset differs: ' + name);
+              } else await github.rest.repos.uploadReleaseAsset({...context.repo, release_id: release.id, name, data, headers: {'content-type': name.endsWith('.zip') ? 'application/zip' : 'text/plain'}});
+            }
+            const {data: published} = await github.rest.repos.updateRelease({...context.repo, release_id: release.id, draft: false});
+            core.notice('Published ' + published.html_url);
