@@ -7,8 +7,9 @@
 - M1/M2 通过：原生触摸落子、线索锁定、整颗棋子返回/重做、黑白/01、七尺寸、后台生成/提示、UTC 每日题、本机进度与成绩、切后台暂停/保存/取消任务。复用纯核心及网页会话/详解函数，不改核心规则和现有网页行为。独立 Worker 不依赖主线程文件，不调用 wx API。
 - `npm run check`：核心及共享状态/提示 23 项通过。`npm run build:wechat`：38 题重新审核唯一解、逻辑可完成与无答案数据；包体约 110 KiB（解压后的业务文件，不含 manifest）。`npm run test:wechat`：9 项通过，包含实际已打包入口启动、旧 JS 特性兼容、存档损坏保护、隐藏计时、真实 Worker 算法、取消/迟到响应、完成/幂等成绩及安全区布局。
 - `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:wechat:browser`：通过。实际打包 game.js 在真实 Canvas 与浏览器 Worker 中启动，检查触摸返回/重做、恢复、换尺寸、4 阶合法完成弹窗/横幅、真实逻辑提示应用/滑动及 320×568、375×812、390×844、430×932 手机画面。无页面异常。已查看 test-results/wechat-home.png、wechat-hint.png、wechat-complete.png。测试发现默认计时器被对象调用绑定导致启动异常，已改为包装函数并在真实 Canvas 中回归。
-- 新增 `WeChat package` CI：核心检查、原生打包、9 项接口测试、Canvas 浏览器回归后才生成 ZIP 与校验文件，并上传工程包和截图为工作流产物。最终交付 ZIP 完整性、SHA-256 和远程发布记录在交付后补充。
+- 新增 `WeChat package` CI：核心检查、原生打包、9 项接口测试、Canvas 浏览器回归后才生成 ZIP 与校验文件，并上传工程包和截图为工作流产物。
 - 实现提交 aa16b20 的远端 [WeChat package run 49341367212](https://github.com/uau9/black-white-sudoku/actions/runs/49341367212) 全部成功；Node 22/24 的 core-check run 49341367386 及 Pages run 49341367413（含浏览器回归与部署）全部成功。Cloud 直传附件被上传域名的网络规则拒绝，增加手动 `Publish verified WeChat package` 工作流：只接收 main 上成功的微信包流水线，核对 ZIP、源提交及逐文件摘要后附到已准备的匹配草稿，不重建或替换未经验证的资产。
+- M4 通过：[发布工作流 run 49342474204](https://github.com/uau9/black-white-sudoku/actions/runs/49342474204) 成功，于 2026-12-14 17:02 UTC 发布 [wechat-v1.0.0](https://github.com/uau9/black-white-sudoku/releases/tag/wechat-v1.0.0)。ZIP 为 31,409 字节；两个附件均为 uploaded，Release 非草稿，源提交 aa16b2088ed60d90810e8a2f2f266f1625d80bc1。通过公开下载链接重新下载 ZIP 和 .sha256，解压完整性通过，与本地/CI 的 SHA-256 一致：`4b509dbefde776e7e91fcb0828db8c48f37442caa21172b83651a730fcda98d1`。首次发布流程用 tag 接口查草稿返回 404，改为按发布列表查找匹配草稿后成功；没有更改网络规则或下载包内容。后续提交仅更新发布流程与文档，不改变已验收的源包。
 - 尚未验证：微信开发者工具编译、微信 iOS/Android 真机预览、微信审核。需要 AppID 拥有者完成 M5；不能以接口模拟测试代替。已知限制为本机存档、不与网页互通、每日 31 题循环、大尺寸生成可耗时/可取消、无云同步。详见 [包内使用说明](../wechat/使用说明.md) 和 [验收范围](../wechat/验收说明.md)。
 
 ## 网页交互修正（2026-12-14）
