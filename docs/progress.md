@@ -8,7 +8,8 @@
 - 已实现五种规则的三步说明、带坐标的真实格子图示、候选补全与反证展开；逻辑核心和题库没有修改。
 - 手机采用上下固定提示布局，说明独立滚动，取消原 scrollIntoView。短屏优先显示答案图示；完成加入成绩弹窗、后续操作及持久完成横幅。
 - 单元/性质测试 23 项通过；专门网页测试 7 项通过；构建对原 38 题重新审核通过。最终浏览器回归全部通过，0 页面异常和 0 请求错误：返回/重做、v1 存档迁移、完成弹窗/横幅/幂等计分、五类真实图示/反证、320×568/375×667/390×844/667×375/844×390/932×430 手机视口、16 阶提示、长文展开/滚动、常见手机首图完整可见，均有断言。截图已查看，位于 test-results/mobile-hint.png、mobile-proof.png、mobile-hint-16.png、completion.png。
-- 本地候选资产版本为 6483f3d86ac8，准备推送 main，由既有 Pages 工作流继续执行远端测试、构建与发布；上线状态待工作流确认。
+- 已上线：实现提交 06885ed；[Pages run 49316540724](https://github.com/uau9/black-white-sudoku/actions/runs/49316540724) 的构建、浏览器测试与部署全部成功，2026-12-14 15:04:36 UTC 返回 `Reported success!`。Node 22/24 的 [core-check run 49316540770](https://github.com/uau9/black-white-sudoku/actions/runs/49316540770) 全部通过。
+- 公网复核：version.json 为 6483f3d86ac8，与本地验收资产一致；app.mjs 包含新的 renderExplanation/showWin，session.mjs 为 v2 整颗棋子历史，抓取 0 错误。访问地址仍为 https://uau9.github.io/black-white-sudoku/ ，原有存档键保留。本次最后提交仅补充发布记录，使用 `[skip ci]`。
 - 增加统一资产内容版本及 version.json，更新无需清空 localStorage。交互语义和回归矩阵见 web.md、acceptance.md。
 
 ## 网页阶段（2026-12-13，用户追加授权）
