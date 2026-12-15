@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { layout } from '../wechat/src/layout.mjs';
 import { solve } from '../dist/index.js';
 
-const root=resolve('build/black-white-sudoku-wechat-1.0.0');
+const root=resolve('build/black-white-sudoku-wechat-1.0.1');
 const harness={'/':'test/wechat/harness.html','/wx-mock.js':'test/wechat/browser-wx.js','/worker-bridge.js':'test/wechat/browser-worker.js'};
 const server=createServer(async(req,res)=>{
   try{const path=new URL(req.url,'http://local').pathname;let file=harness[path];if(!file){file=resolve(root,'.'+path);if(!file.startsWith(root+sep))throw Error('outside root');}
@@ -28,7 +28,29 @@ try{
   const p=(await saved()).puzzle,i=p.clues.cells.indexOf(-1);await tapCell(i);await tapCell(i);assert.equal((await saved()).session.cells[i],1);
   await button('undo');assert.equal((await saved()).session.cells[i],-1);await button('redo');assert.equal((await saved()).session.cells[i],1);
   await page.reload();await page.waitForFunction(index=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')).session.cells[index]===1,i);
-  const view=page.viewportSize(),normal=layout(view.width,view.height,24,20);await page.mouse.click(view.width-60,normal.tabsY+15);await page.getByRole('button',{name:'4 × 4',exact:true}).click();await page.getByRole('button',{name:'开始新题',exact:true}).click();
+  const view=page.viewportSize(),normal=layout(view.width,view.height,24,20);
+  const openSizes=()=>page.mouse.click(view.width-60,normal.tabsY+15);
+  const chooseSize=async(size)=>{
+    await openSizes();
+    const choice=page.getByRole('button',{name:`${size} × ${size}`,exact:true});
+    if(!await choice.isVisible())await page.getByRole('button',{name:'更多尺寸（14 / 16）',exact:true}).click();
+    await choice.click();
+  };
+  const beforeSize=await saved();
+  await openSizes();await page.getByRole('button',{name:'取消',exact:true}).click();assert.deepEqual(await saved(),beforeSize);
+  await openSizes();await page.getByRole('button',{name:'更多尺寸（14 / 16）',exact:true}).click();
+  await page.screenshot({path:'test-results/wechat-more-sizes.png'});
+  await page.getByRole('button',{name:'取消',exact:true}).click();assert.deepEqual(await saved(),beforeSize);
+  await chooseSize(16);await page.getByRole('button',{name:'取消',exact:true}).click();assert.deepEqual(await saved(),beforeSize);
+  for(const size of [4,6,8,10,12,14,16]){
+    await chooseSize(size);
+    if(await page.getByRole('button',{name:'开始新题',exact:true}).isVisible())await page.getByRole('button',{name:'开始新题',exact:true}).click();
+    assert.equal((await saved()).session.size,size);assert.equal((await saved()).session.cells.length,size*size);
+  }
+  assert.equal(await page.evaluate(()=>window.__actionSheets.every(items=>items.length<=6)),true);
+  await page.reload();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')).session.size===16);
+  await page.screenshot({path:'test-results/wechat-16x16.png'});
+  await chooseSize(4);
   const small=(await saved()).puzzle,solution=solve(small.clues).solutions[0];
   for(let k=0;k<solution.cells.length;k++)if(small.clues.cells[k]===-1){await tapCell(k);if(solution.cells[k]===1)await tapCell(k);}
   assert.equal((await saved()).session.complete,true);await page.getByRole('heading',{name:'解开了，漂亮！'}).waitFor();await page.screenshot({path:'test-results/wechat-complete.png'});

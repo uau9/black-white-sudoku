@@ -141,11 +141,18 @@ export class WechatGame {
     if (redraw) { this.note = '任务已取消，原进度已保留'; this.draw(); }
   }
   newPuzzle() { this.confirmReplace(() => this.request('generate', { size: this.session.size, seed: (Math.floor(this.now()) + ++this.serial) >>> 0, excludeId: this.puzzle.id })); }
-  chooseSize() {
+  chooseSize(more = false) {
     if (this.session.kind === 'daily') return;
-    const sizes = [4,6,8,10,12,14,16];
-    this.wx.showActionSheet({ itemList: sizes.map(n => `${n} × ${n}`), success: result => {
+    // wx.showActionSheet allows at most six items. Keep all seven sizes reachable.
+    const sizes = more ? [14,16] : [4,6,8,10,12];
+    const itemList = sizes.map(n => `${n} × ${n}`);
+    if (!more) itemList.push('更多尺寸（14 / 16）');
+    this.wx.showActionSheet({ itemList, success: result => {
+      if (!more && result.tapIndex === sizes.length) { this.chooseSize(true); return; }
       const n = sizes[result.tapIndex]; if (n && n !== this.session.size) this.confirmReplace(() => this.begin(this.bank.practice[n][0]));
+    }, fail: error => {
+      if (error?.errMsg?.includes('cancel')) return;
+      this.note = '尺寸菜单暂时无法打开，请重试'; this.draw();
     } });
   }
   action(id) {

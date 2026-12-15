@@ -15,7 +15,11 @@
       d.showModal();
     },
     showActionSheet:opts=>{
+      (window.__actionSheets ||= []).push([...opts.itemList]);
+      if(opts.itemList.length>6){opts.fail?.({errMsg:'showActionSheet:fail itemList exceeds six items'});return;}
       const d=document.querySelector('#sheet');d.querySelector('div').replaceChildren();opts.itemList.forEach((text,tapIndex)=>{const b=document.createElement('button');b.textContent=text;b.onclick=()=>{d.close();opts.success({tapIndex});};d.querySelector('div').append(b);});d.showModal();
+      const cancel=document.createElement('button');cancel.textContent='取消';cancel.onclick=()=>{d.close();opts.fail?.({errMsg:'showActionSheet:fail cancel'});};d.querySelector('div').append(cancel);
+      d.oncancel=()=>opts.fail?.({errMsg:'showActionSheet:fail cancel'});
     },
     createWorker:()=>{
       const thread=new Worker('/worker-bridge.js');let receive,error;

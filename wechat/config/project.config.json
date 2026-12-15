@@ -1,6 +1,6 @@
 {
-  "description": "黑白数独 Takuzu 微信小游戏 1.0.0",
-  "projectname": "black-white-sudoku-wechat-1.0.0",
+  "description": "黑白数独 Takuzu 微信小游戏 1.0.1",
+  "projectname": "black-white-sudoku-wechat-1.0.1",
   "compileType": "minigame",
   "appid": "touristappid",
   "libVersion": "3.7.0",

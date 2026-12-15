@@ -7,17 +7,24 @@ import { solve, verifyPublished } from '../../dist/index.js';
 import { bootBundle, mockWx } from './mock.mjs';
 import { WechatGame, STORAGE_KEY } from '../../wechat/src/game.mjs';
 
-const root = 'build/black-white-sudoku-wechat-1.0.0';
+const root = 'build/black-white-sudoku-wechat-1.0.1';
 const bank = JSON.parse(await readFile('web/puzzles.json','utf8'));
 const geometry = (m, hint = false) => {
   const i = m.api.getWindowInfo(); return layout(i.windowWidth,i.windowHeight,i.safeArea.top,i.windowHeight-i.safeArea.bottom,hint);
 };
 function button(m, id, hint = false) { const r = geometry(m,hint).buttons.find(b => b.id === id); m.tap(r.x+r.w/2,r.y+r.h/2); }
 function cell(m, index, hint = false) { const s = m.saved().session, b = geometry(m,hint).board, k = b.w/s.size; m.tap(b.x+(index%s.size+.5)*k,b.y+(Math.floor(index/s.size)+.5)*k); }
+function openSizes(m) { const l = geometry(m); m.tap(l.width-60,l.tabsY+12); }
+function chooseSize(m, size) {
+  openSizes(m);
+  const label = `${size} × ${size}`;
+  if (!m.sheet.itemList.includes(label)) m.choose(m.sheet.itemList.findIndex(s=>s.includes('更多尺寸')));
+  m.choose(m.sheet.itemList.indexOf(label));
+}
 
 test('ready package has correct native config, independent worker and verified file hashes',async()=>{
   const manifest = JSON.parse(await readFile(`${root}/manifest.json`));
-  assert.equal(manifest.version,'1.0.0'); assert.equal(manifest.puzzleCount,38); assert.ok(manifest.totalBytes<4*1024*1024);
+  assert.equal(manifest.version,'1.0.1'); assert.equal(manifest.puzzleCount,38); assert.ok(manifest.totalBytes<4*1024*1024);
   const project = JSON.parse(await readFile(`${root}/project.config.json`)); assert.equal(project.compileType,'minigame');
   manifest.appidConfigured ? assert.match(project.appid,/^wx[a-f\d]{16}$/i) : assert.equal(project.appid,'touristappid');
   const config = JSON.parse(await readFile(`${root}/game.json`)); assert.equal(config.workers,'workers'); assert.equal(config.deviceOrientation,'portrait');
@@ -58,6 +65,40 @@ test('native worker gives real logical hints and audited new puzzles, including 
   const id = m.saved().puzzle.id; button(m,'new'); assert.notEqual(m.saved().puzzle.id,id); verifyPublished(m.saved().puzzle);
   const normal = geometry(m); m.tap(140,normal.tabsY+12); assert.equal(m.saved().session.kind,'daily');
   assert.equal(m.saved().session.date,'2026-12-14'); assert.ok(m.threads.every(t=>t.dead));
+});
+test('all seven sizes work with the native six-item menu limit and persist after reopening',()=>{
+  const m = bootBundle({oldEngine:true});
+  for (const size of [4,6,8,10,12,14,16]) {
+    chooseSize(m,size);
+    const saved = m.saved();
+    assert.equal(saved.session.size,size); assert.equal(saved.session.cells.length,size*size);
+    assert.equal(saved.puzzle.id,bank.practice[size][0].id);
+    assert.deepEqual(saved.session.cells,saved.puzzle.clues.cells);
+    assert.equal(bootBundle({raw:saved}).saved().session.size,size);
+  }
+  assert.ok(m.sheets.every(s=>s.itemList.length<=6));
+  const l = geometry(m); m.tap(140,l.tabsY+12);
+  const count = m.sheets.length; openSizes(m);
+  assert.equal(m.saved().session.kind,'daily'); assert.equal(m.sheets.length,count);
+});
+test('cancelling either size menu or replacement and selecting the current size preserve progress',()=>{
+  const m = bootBundle(), i = m.saved().puzzle.clues.cells.indexOf(-1);
+  cell(m,i); const original = m.saved();
+  openSizes(m); m.cancelSheet(); assert.deepEqual(m.saved(),original);
+  openSizes(m); m.choose(m.sheet.itemList.findIndex(s=>s.includes('更多尺寸')));
+  m.cancelSheet(); assert.deepEqual(m.saved(),original);
+  chooseSize(m,6); assert.equal(m.modals.length,0); assert.deepEqual(m.saved(),original);
+  for (const size of [4,16]) { chooseSize(m,size); m.confirm(false); assert.deepEqual(m.saved(),original); }
+  chooseSize(m,16); m.confirm(); assert.equal(m.saved().session.size,16);
+  const large = m.saved(), count = m.modals.length;
+  chooseSize(m,16); assert.equal(m.modals.length,count); assert.deepEqual(m.saved(),large);
+});
+test('unavailable size menus report the failure while preserving the board and stored progress',()=>{
+  const m = mockWx({sheetFail:true});
+  const game = new WechatGame(m.api,bank,{now:()=>m.time,schedule:()=>0}).start();
+  const original = m.saved(); game.action('size');
+  assert.match(game.note,/尺寸菜单.*重试/); assert.deepEqual(m.saved(),original);
+  game.destroy();
 });
 test('cancel ignores late worker results and preserves the old board',()=>{
   const m = bootBundle({deferWorker:true}); const original=m.saved(); button(m,'new');

@@ -1,4 +1,4 @@
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export function inside(rect, x, y) { return x >= rect.x && x < rect.x + rect.w && y >= rect.y && y < rect.y + rect.h; }
 export function layout(width, height, safeTop = 20, safeBottom = 0, hint = false) {
   if (!(width >= 240 && height >= 400)) throw Error('Unsupported window dimensions');
