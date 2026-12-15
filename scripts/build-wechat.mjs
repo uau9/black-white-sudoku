@@ -3,7 +3,7 @@ import { mkdir, rm, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { verifyPublished, SIZES } from '../dist/index.js';
 
-const version = '1.0.1', directory = `build/black-white-sudoku-wechat-${version}`;
+const version = '1.0.2', directory = `build/black-white-sudoku-wechat-${version}`;
 const appid = process.env.WECHAT_APPID || 'touristappid';
 if (appid !== 'touristappid' && !/^wx[a-f\d]{16}$/i.test(appid)) throw Error('WECHAT_APPID must be a valid wx AppID');
 const bank = JSON.parse(await readFile('web/puzzles.json', 'utf8'));

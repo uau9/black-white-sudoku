@@ -3,7 +3,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import hashlib
 import json
 
-root = Path('build/black-white-sudoku-wechat-1.0.1')
+root = Path('build/black-white-sudoku-wechat-1.0.2')
 manifest = json.loads((root / 'manifest.json').read_text())
 for name, entry in manifest['files'].items():
     data = (root / name).read_bytes()

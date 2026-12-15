@@ -2,9 +2,9 @@
 
 微信小游戏优先的逻辑益智项目。算法核心、GitHub Pages 网页版及微信小游戏工程已实现。核心 TypeScript，零运行时依赖，不使用大模型 API。
 
-## 微信小游戏（当前源码 1.0.1）
+## 微信小游戏（当前源码 1.0.2）
 
-[此前发布的 1.0.0 工程包与 SHA-256 校验文件](https://github.com/uau9/black-white-sudoku/releases/tag/wechat-v1.0.0)。当前源码为 1.0.1，修复了微信原生尺寸菜单因选项超过 6 项而无法打开的问题；请使用修订工程包或按下列命令重新构建。工程包是预编译的原生 Canvas 小游戏工程，解压后可导入微信开发者工具；需要配置你自己的**小游戏 AppID**。导入步骤见包内「使用说明.md」或 [微信版说明](wechat/使用说明.md)。
+[此前发布的 1.0.0 工程包与 SHA-256 校验文件](https://github.com/uau9/black-white-sudoku/releases/tag/wechat-v1.0.0)。当前源码为 1.0.2，采用居中棋盘、精简顶栏、行列编号与图标工具栏，完成时显示黑白棋子主题的 Canvas 成绩卡；同时保留 1.0.1 的尺寸菜单修复。请使用新版工程包或按下列命令重新构建。工程包是预编译的原生 Canvas 小游戏工程，解压后可导入微信开发者工具；需要配置你自己的**小游戏 AppID**。导入步骤见包内「使用说明.md」或 [微信版说明](wechat/使用说明.md)。
 
 支持七种尺寸、后台出题和唯一解复核、详解图示提示、整颗棋子返回/重做、黑白/01、计时和本机存档、每日挑战及本机成绩。手机提示面板独立滚动，完成时弹出成绩。内置 38 题全部重新审核，不含答案字段。
 
@@ -17,7 +17,7 @@ npm run test:wechat:browser # 首次执行前 npx playwright install chromium
 npm run package:wechat
 ```
 
-输出 `artifacts/black-white-sudoku-wechat-1.0.1.zip` 和 `.zip.sha256`；构建时可设置 `WECHAT_APPID`。已通过工程、wx 接口模拟及 Canvas 浏览器测试；微信开发者工具和 iOS/Android 真机验收尚待 AppID 拥有者完成，详见 [验收范围](wechat/验收说明.md)。本 ZIP 不是已发布体验版二维码。
+输出 `artifacts/black-white-sudoku-wechat-1.0.2.zip` 和 `.zip.sha256`；构建时可设置 `WECHAT_APPID`。已通过工程、wx 接口模拟及 Canvas 浏览器测试；微信开发者工具和 iOS/Android 真机验收尚待 AppID 拥有者完成，详见 [验收范围](wechat/验收说明.md)。本 ZIP 不是已发布体验版二维码。
 
 ## 网页版
 

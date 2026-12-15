@@ -10,7 +10,7 @@ permissions:
   actions: read
   contents: write
 concurrency:
-  group: release-wechat-1.0.1
+  group: release-wechat-1.0.2
   cancel-in-progress: false
 jobs:
   publish:
@@ -30,7 +30,7 @@ jobs:
             core.setOutput('source_sha', run.head_sha);
       - uses: actions/download-artifact@v4
         with:
-          name: black-white-sudoku-wechat-1.0.1
+          name: black-white-sudoku-wechat-1.0.2
           path: release
           run-id: ${{ inputs.build_run_id }}
           github-token: ${{ github.token }}
@@ -42,7 +42,7 @@ jobs:
           import hashlib, json, os
           from pathlib import Path
           from zipfile import ZipFile
-          base = 'black-white-sudoku-wechat-1.0.1'
+          base = 'black-white-sudoku-wechat-1.0.2'
           archive = Path('release') / (base + '.zip')
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           assert (archive.parent / (archive.name + '.sha256')).read_text().split() == [digest, archive.name]
@@ -50,7 +50,7 @@ jobs:
               assert z.testzip() is None
               manifest = json.loads(z.read(base + '/manifest.json'))
               assert manifest['sourceRevision'] == os.environ['SOURCE_REVISION']
-              assert manifest['version'] == '1.0.1' and manifest['platform'] == 'wechat-minigame'
+              assert manifest['version'] == '1.0.2' and manifest['platform'] == 'wechat-minigame'
               assert not manifest['appidConfigured'] and manifest['puzzleCount'] == 38
               assert set(z.namelist()) == {base + '/manifest.json', *(base + '/' + p for p in manifest['files'])}
               for name, meta in manifest['files'].items():
@@ -65,7 +65,7 @@ jobs:
         with:
           script: |
             const fs = require('fs'), crypto = require('crypto');
-            const tag = 'wechat-v1.0.1', base = 'black-white-sudoku-wechat-1.0.1.zip';
+            const tag = 'wechat-v1.0.2', base = 'black-white-sudoku-wechat-1.0.2.zip';
             // Drafts do not have a published tag yet; the tag endpoint returns 404.
             const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
             const release = releases.find(r => r.tag_name === tag);

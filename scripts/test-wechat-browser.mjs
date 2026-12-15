@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { layout } from '../wechat/src/layout.mjs';
 import { solve } from '../dist/index.js';
 
-const root=resolve('build/black-white-sudoku-wechat-1.0.1');
+const root=resolve('build/black-white-sudoku-wechat-1.0.2');
 const harness={'/':'test/wechat/harness.html','/wx-mock.js':'test/wechat/browser-wx.js','/worker-bridge.js':'test/wechat/browser-worker.js'};
 const server=createServer(async(req,res)=>{
   try{const path=new URL(req.url,'http://local').pathname;let file=harness[path];if(!file){file=resolve(root,'.'+path);if(!file.startsWith(root+sep))throw Error('outside root');}
@@ -21,8 +21,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')));
   const tap=async(rect)=>page.mouse.click(rect.x+rect.w/2,rect.y+rect.h/2);
-  const button=async(id,hint=false)=>{const v=page.viewportSize();await tap(layout(v.width,v.height,24,20,hint).buttons.find(r=>r.id===id));};
-  const tapCell=async(index)=>{const s=(await saved()).session,v=page.viewportSize(),b=layout(v.width,v.height,24,20).board,k=b.w/s.size;await page.mouse.click(b.x+(index%s.size+.5)*k,b.y+(Math.floor(index/s.size)+.5)*k);};
+  const geometry=async(hint=false)=>{const v=page.viewportSize(),s=await page.evaluate(()=>window.__safe||{top:24,bottom:20});return layout(v.width,v.height,s.top,s.bottom,hint,s.capsuleBottom||0);};
+  const waitResize=()=>page.waitForFunction(()=>{const c=document.querySelector('canvas'),d=Math.max(1,Math.min(devicePixelRatio,3));return c.width===Math.round(innerWidth*d)&&c.height===Math.round(innerHeight*d);});
+  const button=async(id,hint=false)=>tap((await geometry(hint)).buttons.find(r=>r.id===id));
+  const tapCell=async(index)=>{const s=(await saved()).session,b=(await geometry()).board,k=b.w/s.size;await page.mouse.click(b.x+(index%s.size+.5)*k,b.y+(Math.floor(index/s.size)+.5)*k);};
   await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.waitForFunction(()=>!!localStorage.getItem('takuzu.wechat.v1'));assert.deepEqual(errors,[]);
   await mkdir('test-results',{recursive:true});await page.screenshot({path:'test-results/wechat-home.png'});
   const p=(await saved()).puzzle,i=p.clues.cells.indexOf(-1);await tapCell(i);await tapCell(i);assert.equal((await saved()).session.cells[i],1);
@@ -50,11 +52,26 @@ try{
   assert.equal(await page.evaluate(()=>window.__actionSheets.every(items=>items.length<=6)),true);
   await page.reload();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')).session.size===16);
   await page.screenshot({path:'test-results/wechat-16x16.png'});
-  await chooseSize(4);
+  await chooseSize(8);
   const small=(await saved()).puzzle,solution=solve(small.clues).solutions[0];
   for(let k=0;k<solution.cells.length;k++)if(small.clues.cells[k]===-1){await tapCell(k);if(solution.cells[k]===1)await tapCell(k);}
-  assert.equal((await saved()).session.complete,true);await page.getByRole('heading',{name:'解开了，漂亮！'}).waitFor();await page.screenshot({path:'test-results/wechat-complete.png'});
-  await page.getByRole('button',{name:'欣赏棋盘',exact:true}).click();assert.equal(Object.keys((await saved()).records).length,1);
+  assert.equal((await saved()).session.complete,true);
+  await page.waitForFunction(()=>window.__canvasText.includes('解开了，漂亮！'));
+  assert.equal(await page.locator('#modal').isVisible(),false);
+  await page.screenshot({path:'test-results/wechat-complete.png'});
+  const finished=await saved();
+  await tap(normal.result.card);assert.deepEqual(await saved(),finished);
+  await tap(normal.digits);assert.deepEqual(await saved(),finished);
+  await page.waitForFunction(()=>!window.__canvasText.includes('解开了，漂亮！'));
+  await page.mouse.click(view.width/2,normal.statusY);
+  await page.waitForFunction(()=>window.__canvasText.includes('解开了，漂亮！'));
+  for(const [width,height,top,bottom,capsuleBottom] of [[320,568,20,0,64],[390,844,47,34,91],[430,932,59,34,103]]){
+    await page.evaluate(value=>{window.__safe=value;},{top,bottom,capsuleBottom});await page.setViewportSize({width,height});await waitResize();
+    await page.screenshot({path:`test-results/wechat-complete-${width}.png`});
+    assert.equal(await page.evaluate(()=>window.__canvasText.includes('解开了，漂亮！')),true);
+  }
+  await page.evaluate(()=>{window.__safe={top:24,bottom:20};});await page.setViewportSize(view);await waitResize();
+  await tap(normal.result.dismiss);assert.equal(Object.keys((await saved()).records).length,1);
   await page.mouse.click(view.width-60,normal.tabsY+15);await page.getByRole('button',{name:'6 × 6',exact:true}).click();
   await button('hint');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')).session.hints===1);
   let l=layout(view.width,view.height,24,20,true);await page.screenshot({path:'test-results/wechat-hint.png'});
@@ -62,9 +79,22 @@ try{
   await page.screenshot({path:'test-results/wechat-hint-scrolled.png'});await tap(l.apply);assert.ok((await saved()).session.history.length>0);
   await tap(l.close);
   for(const [width,height] of [[320,568],[390,844],[430,932]]){
-    await page.setViewportSize({width,height});await page.screenshot({path:`test-results/wechat-${width}.png`});
+    await page.setViewportSize({width,height});await waitResize();await page.screenshot({path:`test-results/wechat-${width}.png`});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   }
-  assert.deepEqual(errors,[]);console.log('WeChat Canvas simulation passed: built package boots, input, return/redo, restore, sizes, full completion/native modal, real Worker hints, independently scrolled details and phone layouts.');
+  // Verify native capsule insets and hint scrolling on the shortest phone, too.
+  await page.evaluate(()=>{window.__safe={top:47,bottom:34,capsuleBottom:122};});await page.setViewportSize({width:390,height:844});await waitResize();
+  await page.screenshot({path:'test-results/wechat-capsule-safe.png'});
+  await page.evaluate(()=>{window.__safe={top:20,bottom:0,capsuleBottom:64};});await page.setViewportSize({width:320,height:568});await waitResize();
+  await button('hint');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('takuzu.wechat.v1')).session.hints===2);
+  await page.screenshot({path:'test-results/wechat-short-hint.png'});
+  const shortBody=(await geometry(true)).panelBody;
+  const firstDiagram=await page.evaluate(body=>{
+    const circles=window.__canvasArcs.filter(p=>p.x>=body.x&&p.x<=body.x+body.w&&p.y>=body.y);
+    const first=Math.min(...circles.map(p=>p.y));return circles.filter(p=>Math.abs(p.y-first)<1);
+  },shortBody);
+  assert.ok(firstDiagram.length>0);
+  assert.ok(firstDiagram.every(p=>p.y-p.r>=shortBody.y&&p.y+p.r<=shortBody.y+shortBody.h),'first hint diagram must be completely visible on the short phone');
+  assert.deepEqual(errors,[]);console.log('WeChat Canvas simulation passed: built package, seven sizes, safe capsule spacing, centered board, Canvas result card/input isolation/reopening, real Worker hints and phone layouts.');
 }catch(error){console.error(errors);if(page)await page.screenshot({path:'test-results/wechat-failure.png'});throw error;}
 finally{if(browser)await browser.close();await new Promise(done=>server.close(done));}
