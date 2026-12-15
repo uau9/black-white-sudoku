@@ -24,10 +24,10 @@ jobs:
       - run: python3 scripts/package-wechat.py
       - uses: actions/upload-artifact@v4
         with:
-          name: black-white-sudoku-wechat-1.0.0
+          name: black-white-sudoku-wechat-1.0.2
           path: |
-            artifacts/black-white-sudoku-wechat-1.0.0.zip
-            artifacts/black-white-sudoku-wechat-1.0.0.zip.sha256
+            artifacts/black-white-sudoku-wechat-1.0.2.zip
+            artifacts/black-white-sudoku-wechat-1.0.2.zip.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()

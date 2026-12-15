@@ -2,7 +2,7 @@ import { createBoard, validate, puzzleId, verifyPublished } from '../../dist/ind
 import { newSession, play, undo, redo, restoreSession, dailyPuzzle, utcDate, recordCompletion } from '../../web/session.mjs';
 import { explainHint, cellName, colourName } from '../../web/hint-view.mjs';
 import { layout, inside, VERSION } from './layout.mjs';
-import { box, text, wrapped, piece, colours as C } from './draw.mjs';
+import { box, text, wrapped, piece, icon, pebble, colours as C } from './draw.mjs';
 
 export const STORAGE_KEY = 'takuzu.wechat.v1';
 const ruleTitles = { 'no-triple': '从「不能三连」出发', balance: '从「黑白平衡」出发', uniqueness: '每行每列都不同', 'line-consensus': '比较合法补全', contradiction: '排除一个不可能的假设' };
@@ -15,7 +15,7 @@ export class WechatGame {
     this.canvas = api.createCanvas(); this.ctx = this.canvas.getContext('2d');
     this.visible = true; this.lastAt = this.now(); this.lastSave = this.now(); this.serial = 0;
     this.records = {}; this.digits = false; this.pending = null; this.explanation = null;
-    this.hintOpen = false; this.hintScroll = 0; this.hintContentHeight = 0; this.busy = null;
+    this.hintOpen = false; this.hintScroll = 0; this.hintContentHeight = 0; this.busy = null; this.winOpen = false;
     this.note = '点击格子：白 → 黑 → 空'; this.regions = []; this.saveProtected = false;
     this.resize(); this.restore();
   }
@@ -48,6 +48,8 @@ export class WechatGame {
     const screenTop = info.screenTop || 0;
     this.top = Math.max(0, info.safeArea ? info.safeArea.top - screenTop : info.statusBarHeight || 20);
     this.bottom = Math.max(0, info.safeArea ? this.height + screenTop - info.safeArea.bottom : 0);
+    this.capsuleBottom = 0;
+    try { this.capsuleBottom = this.wx.getMenuButtonBoundingClientRect?.().bottom || 0; } catch { /* Older clients use the safe-area fallback. */ }
     const ratio = Math.max(1, Math.min(info.pixelRatio || 1, 3));
     this.canvas.width = Math.round(this.width * ratio); this.canvas.height = Math.round(this.height * ratio);
     if (this.ctx.setTransform) this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0); else this.ctx.scale(ratio, ratio);
@@ -85,7 +87,7 @@ export class WechatGame {
   }
   begin(puzzle, kind = 'practice', date = null) {
     this.tick(); this.puzzle = puzzle; this.session = newSession(puzzle, kind, date);
-    this.hintOpen = false; this.clearHint(); this.note = '点击格子：白 → 黑 → 空'; this.lastAt = this.now(); this.save(); this.draw();
+    this.hintOpen = false; this.winOpen = false; this.clearHint(); this.note = '点击格子：白 → 黑 → 空'; this.lastAt = this.now(); this.save(); this.draw();
   }
   clearHint() { this.pending = null; this.explanation = null; this.hintScroll = 0; }
   change(next) {
@@ -104,9 +106,8 @@ export class WechatGame {
     else action();
   }
   showWin() {
-    const content = `${this.session.kind === 'daily' ? this.session.date + ' 每日挑战\n' : ''}${this.session.size} × ${this.session.size} 棋盘已全部完成\n用时 ${time(this.session.elapsedMs)} · ${this.session.hints} 次提示\n所有规则均满足，这份专注值得庆祝。`;
-    this.wx.showModal({ title: '解开了，漂亮！', content, confirmText: this.session.kind === 'daily' ? '自由练习' : '再来一局', cancelText: '欣赏棋盘', showCancel: true,
-      success: result => { if (result.confirm) this.session.kind === 'daily' ? this.begin(this.bank.practice[6][0]) : this.newPuzzle(); } });
+    if (!this.session.complete) return;
+    this.winOpen = true; this.draw();
   }
   request(type, payload) {
     if (this.busy) return;
@@ -141,14 +142,29 @@ export class WechatGame {
     if (redraw) { this.note = '任务已取消，原进度已保留'; this.draw(); }
   }
   newPuzzle() { this.confirmReplace(() => this.request('generate', { size: this.session.size, seed: (Math.floor(this.now()) + ++this.serial) >>> 0, excludeId: this.puzzle.id })); }
-  chooseSize() {
+  chooseSize(more = false) {
     if (this.session.kind === 'daily') return;
-    const sizes = [4,6,8,10,12,14,16];
-    this.wx.showActionSheet({ itemList: sizes.map(n => `${n} × ${n}`), success: result => {
+    // wx.showActionSheet allows at most six items. Keep all seven sizes reachable.
+    const sizes = more ? [14,16] : [4,6,8,10,12];
+    const itemList = sizes.map(n => `${n} × ${n}`);
+    if (!more) itemList.push('更多尺寸（14 / 16）');
+    this.wx.showActionSheet({ itemList, success: result => {
+      if (!more && result.tapIndex === sizes.length) { this.chooseSize(true); return; }
       const n = sizes[result.tapIndex]; if (n && n !== this.session.size) this.confirmReplace(() => this.begin(this.bank.practice[n][0]));
+    }, fail: error => {
+      if (error?.errMsg?.includes('cancel')) return;
+      this.note = '尺寸菜单暂时无法打开，请重试'; this.draw();
     } });
   }
   action(id) {
+    if (this.winOpen) {
+      if (id === 'win:close') { this.winOpen = false; this.draw(); }
+      else if (id === 'win:next') {
+        this.winOpen = false;
+        this.session.kind === 'daily' ? this.begin(this.bank.practice[6][0]) : this.newPuzzle();
+      }
+      return;
+    }
     if (this.busy) { if (id === 'cancel') this.cancelWork(); return; }
     this.tick();
     if (id.startsWith('cell:')) {
@@ -159,6 +175,11 @@ export class WechatGame {
     else if (id === 'redo') this.change(redo(this.session));
     else if (id === 'digits') { this.digits = !this.digits; this.save(); this.draw(); }
     else if (id === 'size') this.chooseSize();
+    else if (id === 'menu') this.wx.showActionSheet({ itemList: ['玩法规则','重新开始本题',`关于 · ${VERSION}`], success: result => {
+      if (result.tapIndex === 0) this.action('rules');
+      else if (result.tapIndex === 1) this.action('restart');
+      else if (result.tapIndex === 2) this.modal('黑白数独', `一次只想一步。\n版本 ${VERSION}\n进度与成绩保存在本机。`);
+    } });
     else if (id === 'new') this.newPuzzle();
     else if (id === 'hint') { this.hintOpen = true; this.request('hint', { size: this.session.size, cells: [...this.session.cells] }); this.draw(); }
     else if (id === 'close') { this.hintOpen = false; this.clearHint(); this.draw(); }
@@ -174,7 +195,7 @@ export class WechatGame {
   touchStart(event) {
     const p = event.touches?.[0]; if (!p) return;
     const x = p.clientX ?? p.x, y = p.clientY ?? p.y;
-    this.gesture = { x, y, scroll: this.hintScroll, moved: false, panel: this.hintOpen && inside(this.ui.panelBody, x, y) };
+    this.gesture = { x, y, scroll: this.hintScroll, moved: false, panel: !this.winOpen && this.hintOpen && inside(this.ui.panelBody, x, y) };
   }
   touchMove(event) {
     const p = event.touches?.[0], g = this.gesture; if (!p || !g) return;
@@ -191,42 +212,85 @@ export class WechatGame {
     text(this.ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2, 12, enabled ? (strong ? '#ffffff' : C.green) : '#b8c1af', 'center', strong);
     if (enabled) this.regions.push({ id, ...rect });
   }
+  tab(id, label, rect, active = false, enabled = true) {
+    if (active) box(this.ctx, rect.x, rect.y + 6, rect.w, 32, '#e2eada', 16);
+    text(this.ctx, label, rect.x + rect.w / 2, rect.y + rect.h / 2, 12, enabled ? C.green : '#a5af9d', 'center', active);
+    if (enabled) this.regions.push({ id, ...rect });
+  }
+  tool(id, label, rect, enabled) {
+    const { ctx } = this, x = rect.x + rect.w / 2, y = rect.y + (rect.h < 50 ? 13 : 18);
+    if (id === 'new') box(ctx,x-19,y-19,38,38,'#e3ebda',19);
+    icon(ctx,id,x,y,22,enabled ? C.green : '#b4bfaa');
+    text(ctx,label,x,rect.y+rect.h-9,10,enabled ? C.green : '#aeb9a5','center');
+    if (enabled) this.regions.push({ id, ...rect });
+  }
   draw() {
     if (!this.session) return;
     const ctx = this.ctx, w = this.width, s = this.session;
-    this.ui = layout(w, this.height, this.top, this.bottom, this.hintOpen); const l = this.ui;
-    this.regions = []; ctx.clearRect(0, 0, w, this.height); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, this.height);
-    text(ctx, '黑白数独', 17, l.top + 15, 17, C.ink, 'left', true);
+    this.ui = layout(w, this.height, this.top, this.bottom, this.hintOpen, this.capsuleBottom); const l = this.ui;
+    this.regions = []; ctx.clearRect(0, 0, w, this.height);
+    const background = ctx.createLinearGradient(0,0,w*.4,this.height);
+    background.addColorStop(0,'#fafaf1'); background.addColorStop(1,'#eaf0e0');
+    ctx.fillStyle = background; ctx.fillRect(0,0,w,this.height);
+    ctx.save(); ctx.globalAlpha=.18; ctx.strokeStyle='#bbcbaa'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(w+35,this.height-20,105,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(w+8,this.height+12,90,0,Math.PI*2); ctx.stroke(); ctx.restore();
+    piece(ctx,1,25,l.brandY-3,7); piece(ctx,0,31,l.brandY+3,6);
+    text(ctx, '黑白数独', 48, l.brandY, 18, C.ink, 'left', true);
+    if (this.digits) text(ctx,'0 1',l.digits.x+l.digits.w/2,l.brandY,12,C.green,'center');
+    else { piece(ctx,1,l.digits.x+18,l.brandY,4.5); piece(ctx,0,l.digits.x+30,l.brandY,4.5); }
+    this.regions.push({id:'digits',...l.digits});
+    icon(ctx,'menu',l.menu.x+l.menu.w/2,l.brandY,21); this.regions.push({id:'menu',...l.menu});
     if (!this.hintOpen) {
-      text(ctx, '黑白之间，', 16, l.top + 52, 25, C.ink, 'left', true);
-      text(ctx, `一次只想一步 · ${VERSION}`, 17, l.top + 76, 10, C.muted);
-      this.button('practice', '自由练习', { x:16, y:l.tabsY, w:87, h:31 }, true, s.kind === 'practice');
-      this.button('daily', '每日一题', { x:110, y:l.tabsY, w:87, h:31 }, true, s.kind === 'daily');
-      this.button('size', `${s.size} × ${s.size} ▾`, { x:w - 105, y:l.tabsY, w:89, h:31 }, s.kind !== 'daily');
+      this.tab('practice','自由练习',l.practice,s.kind==='practice');
+      this.tab('daily','每日一题',l.daily,s.kind==='daily');
+      this.tab('size',`${s.size} × ${s.size} ▾`,l.size,false,s.kind!=='daily');
     }
-    text(ctx, `${time(s.elapsedMs)}   已填 ${s.cells.filter(v => v !== -1).length}/${s.size ** 2}`, 17, l.metricsY, 11, C.muted);
-    this.button('digits', this.digits ? '01 → 黑白' : '黑白 → 01', { x:w - 109, y:l.metricsY - 14, w:93, h:26 }, true);
+    icon(ctx,'clock',28,l.metricsY,15,C.muted); text(ctx,time(s.elapsedMs),42,l.metricsY,12,C.green);
+    text(ctx,`已填 ${s.cells.filter(v => v !== -1).length} / ${s.size ** 2}`,w-24,l.metricsY,12,C.green,'right');
     this.drawBoard();
-    l.buttons.forEach((rect, i) => this.button(rect.id, ['↶ 返回','↷ 重做','✧ 提示','新题 ↗'][i], rect,
-      !this.busy && (i === 0 ? !!s.history.length : i === 1 ? !!s.future.length : i === 2 ? !s.complete : s.kind !== 'daily'), i === 3));
+    l.buttons.forEach((rect, i) => this.tool(rect.id, ['返回','重做','提示','新题'][i], rect,
+      !this.busy && (i === 0 ? !!s.history.length : i === 1 ? !!s.future.length : i === 2 ? !s.complete : s.kind !== 'daily')));
     if (this.hintOpen) this.drawHint();
     else {
-      const label = s.complete ? '✓ 棋局已完成，点击查看成绩' : s.kind === 'daily' ? `${s.date} · 每日挑战（UTC）` : this.note;
+      const label = s.complete ? '棋局已完成 · 查看成绩' : s.kind === 'daily' ? `${s.date} · 每日一题` : this.note;
       if (s.complete) {
-        box(ctx,16,l.footerY-21,w-32,29,'#e1efd5',7); this.regions.push({id:'result',x:16,y:l.footerY-21,w:w-32,h:29});
+        this.regions.push({id:'result',x:24,y:l.statusY-16,w:w-48,h:44});
       }
-      text(ctx, label, w / 2, l.footerY - 7, 11, C.green, 'center');
-      text(ctx, `本机已完成 ${Object.keys(this.records).length} 局 · ${s.hints} 次提示`, 17, l.footerY + 16, 10, C.muted);
-      this.button('rules','玩法',{x:w-112,y:l.footerY+2,w:45,h:29}); this.button('restart','重来',{x:w-61,y:l.footerY+2,w:45,h:29});
+      text(ctx,label,w/2,l.statusY,10,C.green,'center');
+      text(ctx,`本机完成 ${Object.keys(this.records).length} 局  ·  本局 ${s.hints} 次提示`,w/2,l.footerY,10,C.muted,'center');
       const times = Object.values(this.records).filter(r => r.size === s.size && r.hints === 0).map(r => r.elapsedMs);
-      text(ctx,times.length ? `${s.size} 阶无提示最佳 ${time(Math.min(...times))}` : '纯逻辑 · 无广告 · 本机自动保存',w/2,l.footerY+45,9,C.muted,'center');
+      if (!l.compact) text(ctx,times.length ? `${s.size} 阶无提示最佳 ${time(Math.min(...times))}` : `一次只想一步 · ${VERSION}`,w/2,l.footerY+21,9,C.muted,'center');
     }
     if (this.busy) this.drawBusy();
+    if (this.winOpen) this.drawVictory();
+  }
+  drawVictory() {
+    const { ctx, session:s } = this, {card,dismiss,next} = this.ui.result, cx=card.x+card.w/2;
+    ctx.fillStyle='rgba(46,66,46,0.16)'; ctx.fillRect(0,0,this.width,this.height);
+    this.regions=[{id:'win:close',x:0,y:0,w:this.width,h:this.height},{id:'win:noop',...card}];
+    pebble(ctx,card);
+    piece(ctx,1,cx-7,card.y+26,12); piece(ctx,0,cx+8,card.y+34,11);
+    icon(ctx,'hint',cx-58,card.y+30,10,'#b79a65'); icon(ctx,'hint',cx+61,card.y+42,8,'#b79a65');
+    text(ctx,'解开了，漂亮！',cx,card.y+64,19,C.ink,'center',true);
+    text(ctx,`${s.size} × ${s.size}  ·  ${s.kind==='daily'?'每日一题':'自由练习'}`,cx,card.y+86,10,C.muted,'center');
+    text(ctx,time(s.elapsedMs),cx-62,card.y+118,24,C.green,'center');
+    text(ctx,s.hints,cx+62,card.y+118,24,C.green,'center');
+    text(ctx,'完成用时',cx-62,card.y+142,10,C.muted,'center');
+    text(ctx,'提示次数',cx+62,card.y+142,10,C.muted,'center');
+    text(ctx,'欣赏棋盘',dismiss.x+dismiss.w/2,dismiss.y+dismiss.h/2,12,C.muted,'center');
+    text(ctx,s.kind==='daily'?'自由练习':'再来一局  ›',next.x+next.w/2,next.y+next.h/2,12,C.green,'center',true);
+    this.regions.push({id:'win:close',...dismiss},{id:'win:next',...next});
   }
   drawBoard() {
     const { ctx, session:s, puzzle:p, ui:l } = this, b = l.board, n = s.size, cell = b.w / n;
     const invalid = new Set(validate(createBoard(n,s.cells)).violations.flatMap(v => v.indices)), evidence = new Set(this.pending?.evidence || []);
     const target = this.pending ? this.pending.target.row * n + this.pending.target.column : -1;
+    for (let i=0;i<n;i++) {
+      const font=n>12?8:9;
+      text(ctx,i+1,b.x+(i+.5)*cell,b.y-11,font,C.muted,'center');
+      text(ctx,i+1,b.x-13,b.y+(i+.5)*cell,font,C.muted,'center');
+    }
     box(ctx,b.x-1,b.y-1,b.w+2,b.h+2,C.line,5);
     s.cells.forEach((value, i) => {
       const x = b.x + i % n * cell, y = b.y + Math.floor(i/n)*cell, given = p.clues.cells[i] !== -1;
@@ -242,8 +306,8 @@ export class WechatGame {
     box(ctx,p.x,p.y,p.w,p.h,C.soft,11,C.line); text(ctx,'✧ 推理笔记 · 上下滑动看详解',p.x+12,p.y+21,10,C.green);
     this.button('close','退出 ×',l.close,!this.busy);
     ctx.save(); ctx.beginPath(); ctx.rect(body.x,body.y,body.w,body.h); ctx.clip();
-    const initialY = body.y + 7 - this.hintScroll; let y = initialY;
-    const line = (value, size = 12, colour = C.green) => { y += wrapped(ctx,value,body.x,y,body.w,size,colour,size+8) + 8; };
+    const initialY = body.y + 7 - this.hintScroll, compact = body.h < 160; let y = initialY;
+    const line = (value, size = 12, colour = C.green) => { y += wrapped(ctx,value,body.x,y,body.w,size,colour,size+(compact?5:8)) + (compact?4:8); };
     if (!this.pending) line(this.busy ? '正在寻找确定的一步…' : this.note === '点击格子：白 → 黑 → 空' ? '棋盘留在上方。点击「提示」，查看下一步的逻辑依据。' : this.note);
     else {
       const h = this.pending, model = this.explanation;
