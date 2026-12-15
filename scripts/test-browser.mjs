@@ -32,6 +32,19 @@ try {
   page.on('response', r => { if (r.status() >= 400) badRequests.push(`${r.status()} ${r.url()}`); });
   const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('takuzu.web.v1')));
   const ready = async (count = 36) => { await page.waitForFunction(n => document.querySelectorAll('.cell').length === n && document.querySelector('#board').getAttribute('aria-busy') === 'false', count, { timeout: 10000 }); };
+  const choose = async (size, level) => {
+    await page.click('#size');
+    await page.check('#sizes input[value="' + size + '"]');
+    if (level) await page.check('#levels input[value="' + level + '"]');
+    await page.click('#start');
+  };
+  const settings = async (theme, zoom, check) => {
+    await page.click('#settings');
+    await page.check('#preferences input[value="' + theme + '"]');
+    await page.setChecked('#zoom', zoom);
+    await page.setChecked('#auto-check', check);
+    await page.click('#preferences .primary');
+  };
   const confirm = async () => { if (await page.locator('#confirm-dialog').isVisible()) await page.locator('#confirm-dialog button[value=confirm]').click(); };
   await page.goto(url); await ready();
   await mkdir('test-results', { recursive: true });
@@ -49,6 +62,7 @@ try {
   assert.ok(restored.session.elapsedMs >= saved.session.elapsedMs);
   // A real v1 click-by-click save must keep its board/time/hints and adopt whole-piece return.
   const legacy = { ...saved, session: { ...newSession(saved.puzzle), schemaVersion: 1, elapsedMs: 6500, hints: 2 } };
+  for (const key of ['theme','zoom','check','practice']) delete legacy[key];
   const legacyIndex = saved.puzzle.clues.cells.indexOf(-1);
   legacy.session.cells[legacyIndex] = 1;
   legacy.session.history = [{ index: legacyIndex, before: -1, after: 0 }, { index: legacyIndex, before: 0, after: 1 }];
@@ -62,16 +76,37 @@ try {
   await legacyPage.locator('#redo').click();
   assert.equal(await legacyPage.locator(`.cell[data-index="${legacyIndex}"] .black`).count(), 1);
   await legacyContext.close();
-  await page.selectOption('#size', '4');
+  await choose(4);
   await page.waitForSelector('#confirm-dialog[open]');
   await page.locator('#confirm-dialog button[value=cancel]').click(); assert.equal(await page.locator('.cell').count(), 36);
-  await page.selectOption('#size', '4'); await page.waitForSelector('#confirm-dialog[open]'); await confirm(); await ready(16);
+  await choose(4); await page.waitForSelector('#confirm-dialog[open]'); await confirm(); await ready(16);
   const small = await read(), solution = solve(small.puzzle.clues).solutions[0];
+  // Copy the first column into the third on the reviewed starter. These columns
+  // coincide on the immutable clues and can be made identical by editable moves.
+  const edit = async (i, value) => {
+    await page.locator('.cell[data-index="' + i + '"]').focus();
+    await page.keyboard.press(String(value));
+  };
+  const wrong = solution.cells.map((v, i, cells) => i % 4 === 2 ? cells[i - 2] : v);
+  for (const i of [0,4,6,10,14]) await edit(i,wrong[i]);
+  assert.equal(await page.textContent('#status'),'第1列与第3列重复');
+  assert.deepEqual(await page.locator('#columns .invalid').allTextContents(),['1','3']);
+  await settings('light',false,false);
+  assert.equal(await page.locator('.cell.conflict').count(),0);
+  for (let i=0;i<16;i++) if ((await read()).session.cells[i] === -1) await edit(i,wrong[i]);
+  assert.ok(await page.locator('.cell.conflict').count()>=8);
+  assert.equal((await read()).session.complete,false);
+  assert.equal(await page.isVisible('#win-dialog'),false);
+  await page.screenshot({path:'test-results/conflict.png'});
+  await page.click('#menu');await page.click('#restart');await confirm();
+  assert.deepEqual((await read()).session.cells,small.puzzle.clues.cells);
+  await settings('light',false,true);
+
   for (let i = 0; i < solution.cells.length; i++) if (small.puzzle.clues.cells[i] === -1) {
     await page.locator(`.cell[data-index="${i}"]`).focus(); await page.keyboard.press(String(solution.cells[i]));
   }
   assert.equal((await read()).session.complete, true); assert.equal(await page.locator('#completed-count').textContent(), '1');
-  await page.waitForSelector('#win-dialog[open]'); assert.match(await page.locator('#win-title').textContent(), /解开/);
+  await page.waitForSelector('#win-dialog[open]'); assert.match(await page.locator('#win-title').textContent(), /已完成/);
   assert.equal(await page.locator('#win-size').textContent(), '4 × 4');
   await page.locator('#win-dialog').evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   await page.screenshot({ path: 'test-results/completion.png' });
@@ -83,39 +118,64 @@ try {
   await page.locator('#redo').click(); assert.equal((await read()).session.complete, true);
   await page.locator('#win-dismiss').click();
   assert.equal(await page.locator('#completed-count').textContent(), '1');
-  await page.selectOption('#size', '6'); await ready();
+  await choose(6); await ready();
   await page.locator('#hint-button').click(); await page.waitForSelector('#apply-hint:not([hidden])');
+  assert.equal((await read()).session.hints, 1);
+  assert.equal(await page.isVisible('#hint-details'), false);
+  await page.click('#toggle-details');
   assert.equal((await read()).session.hints, 1);
   assert.equal(await page.locator('.hint-steps>li').count(), 3); assert.ok(await page.locator('.hint-diagram').count() >= 2);
   assert.ok(await page.locator('.mini-target').count() >= 2);
   const pending = await page.locator('.hint-cell').getAttribute('data-index');
   await page.locator('#apply-hint').click(); assert.notEqual((await read()).session.cells[Number(pending)], -1);
-  await page.selectOption('#size', '4'); await confirm(); await ready(16);
+  await choose(4); await confirm(); await ready(16);
   const oldId = (await read()).puzzle.id;
   await page.locator('#new-game').click(); await page.waitForFunction(id => {
     const raw = JSON.parse(localStorage.getItem('takuzu.web.v1')); return raw.puzzle.id !== id && document.querySelector('#loading').hidden;
   }, oldId, { timeout: 30000 });
   assert.equal((await read()).puzzle.clues.size, 4);
+  assert.equal((await read()).puzzle.difficulty.level, 'easy');
   await page.locator('#daily').click(); await confirm(); await ready();
   assert.equal((await read()).session.kind, 'daily'); assert.equal(await page.locator('#size').isDisabled(), true);
   const dailyId = (await read()).puzzle.id;
   await page.reload(); await ready(); assert.equal((await read()).puzzle.id, dailyId);
-  await page.locator('#practice').click(); await ready();
-  await page.selectOption('#size', '16'); await ready(256);
-  const unchanged = (await read()).puzzle.id;
-  await page.locator('#new-game').click(); await page.waitForSelector('#loading:not([hidden])');
-  await page.locator('#cancel-work').click(); await ready(256); assert.equal((await read()).puzzle.id, unchanged);
+  await page.locator('#practice').click(); await ready(16);
+  assert.equal((await read()).puzzle.difficulty.level, 'easy');
+  await choose(16); await confirm(); await ready(256);
+  const sixteen = await read();
+  await page.click('#new-game');
+  assert.notEqual((await read()).puzzle.id,sixteen.puzzle.id);
+  assert.equal((await read()).puzzle.difficulty.level,'easy');
+  // Simulate the local pool already played, so that a large-board request goes to a cancellable Worker.
+  const publishedBank = JSON.parse(await readFile('site/web/puzzles.json', 'utf8'));
+  const played = await read();
+  for(const p of publishedBank.practice[16]) {
+    played.records[p.id] = { elapsedMs:10000, hints:1, size:16, kind:'practice', level:p.difficulty.level };
+  }
+  const cancelContext=await browser.newContext();
+  await cancelContext.addInitScript(raw=>localStorage.setItem('takuzu.web.v1',JSON.stringify(raw)),played);
+  const cancelPage=await cancelContext.newPage();
+  await cancelPage.goto(url);await cancelPage.waitForSelector('.cell');
+  await cancelPage.locator('#new-game').click(); await cancelPage.waitForSelector('#loading:not([hidden])');
+  await cancelPage.locator('#cancel-work').click();
+  assert.equal(await cancelPage.evaluate(()=>JSON.parse(localStorage.getItem('takuzu.web.v1')).puzzle.id),played.puzzle.id);
+  assert.equal(await cancelPage.isVisible('#loading'),false);
+  await cancelContext.close();
   // Each supported width must fit, including the largest board.
   for (const width of [320, 375, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `overflow at ${width}`);
   }
-  await page.setViewportSize({ width: 375, height: 812 }); await page.selectOption('#size', '6'); await ready();
+  await page.setViewportSize({ width: 375, height: 812 }); await choose(6); await ready();
   await page.locator('#display-mode').click();
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true });
+  const gridBefore = await page.locator('#board').boundingBox();
   await page.locator('#hint-button').click(); await page.waitForSelector('#apply-hint:not([hidden])');
+  assert.equal((await page.locator('#board').boundingBox()).width, gridBefore.width);
+  await page.screenshot({path:'test-results/mobile-brief.png'});
   const boardInView = async (p, height) => {
     const bounds = await p.locator('#board').boundingBox(), panel = await p.locator('#hint-panel').boundingBox();
+    assert.ok(Math.abs(bounds.x + bounds.width / 2 - p.viewportSize().width / 2) < 2, 'Center the board when a hint opens');
     assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height + 1, `board left viewport: ${JSON.stringify(bounds)}`);
     assert.ok(panel.y >= bounds.y + bounds.height && panel.y + panel.height <= height + 1);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -127,6 +187,13 @@ try {
     await page.locator('.hint-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
     const after = await boardInView(page, height); assert.deepEqual(after, before);
   }
+  await page.click('#toggle-details');
+  for (const [width,height] of [[320,568],[390,844],[667,375],[844,390],[932,430]]) {
+    await page.setViewportSize({width,height});
+    const before = await boardInView(page,height);
+    await page.locator('.hint-scroll').evaluate(el=>{ el.scrollTop=el.scrollHeight; });
+    assert.deepEqual(await boardInView(page,height),before);
+  }
   await page.setViewportSize({ width: 375, height: 667 });
   await page.locator('.hint-scroll').evaluate(el => { el.scrollTop = 0; });
   const firstDiagram = await page.locator('.hint-diagram').first().boundingBox(), hintViewport = await page.locator('.hint-scroll').boundingBox();
@@ -134,12 +201,13 @@ try {
   await page.screenshot({ path: 'test-results/mobile-hint.png', fullPage: true });
   await page.locator('#close-hint').click();
   assert.equal(await page.locator('body').evaluate(el => el.classList.contains('hint-mode')), false);
-  await page.selectOption('#size', '16'); await ready(256);
+  await choose(16); await confirm(); await ready(256);
   await page.locator('#hint-button').click(); await page.waitForSelector('#apply-hint:not([hidden])'); await boardInView(page, 667);
+  await page.click('#toggle-details');await boardInView(page,667);
   await page.screenshot({ path: 'test-results/mobile-hint-16.png', fullPage: true });
-  await page.locator('#close-hint').click(); await page.selectOption('#size', '6'); await ready();
+  await page.locator('#close-hint').click(); await choose(6); await confirm(); await ready();
   // Expand an actual depth-one proof, not synthetic text, in the fixed mobile layout.
-  const publishedBank = JSON.parse(await readFile('web/puzzles.json', 'utf8'));
+
   let proofSave;
   for (const p of publishedBank.daily) {
     let s = newSession(p);
@@ -153,7 +221,7 @@ try {
   const proofContext = await browser.newContext({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
   await proofContext.addInitScript(raw => localStorage.setItem('takuzu.web.v1', JSON.stringify(raw)), proofSave);
   const proofPage = await proofContext.newPage(); await proofPage.goto(url); await proofPage.waitForSelector('.cell');
-  await proofPage.locator('#hint-button').click(); await proofPage.waitForSelector('.hint-proof');
+  await proofPage.locator('#hint-button').click(); await proofPage.click('#toggle-details');await proofPage.waitForSelector('.hint-proof');
   const initialBounds = await boardInView(proofPage, 667);
   await proofPage.locator('.hint-proof summary').click();
   assert.ok(await proofPage.locator('.hint-proof li').count() > 2);
@@ -161,6 +229,60 @@ try {
   assert.deepEqual(await boardInView(proofPage, 667), initialBounds);
   await proofPage.screenshot({ path: 'test-results/mobile-proof.png', fullPage: true });
   await proofContext.close();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for(const size of [4,6,8,10,12,14,16]) for(const level of ['easy','medium','hard']) {
+    await choose(size, level); await ready(size ** 2);
+    const data = await read();
+    assert.equal(data.puzzle.difficulty.level, level);
+    assert.equal(data.session.size, size);
+  }
+  await choose(8,'medium'); await ready(64);
+  await page.click('#display-mode');
+  await settings('warm',false,true);
+  const warm = await read();
+  assert.equal(warm.display,'digits');assert.equal(warm.theme,'warm');
+  await page.mouse.move(2,2); await page.screenshot({path:'test-results/warm.png'});
+  await page.click('#size');await page.check('#levels input[value="hard"]');
+  await page.screenshot({path:'test-results/practice.png'});
+  await page.keyboard.press('Escape');assert.equal((await read()).puzzle.id,warm.puzzle.id);
+  await page.click('#settings');await page.check('#preferences input[value="dark"]');
+  await page.screenshot({path:'test-results/settings.png'});
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>document.documentElement.dataset.theme==='warm');
+  await settings('dark',false,false);await page.reload();await ready(64);
+  const dark = await read();
+  assert.equal(dark.theme,'dark');assert.equal(dark.check,false);assert.equal(dark.display,'digits');
+  assert.deepEqual(dark.session.cells,warm.session.cells);
+  await page.screenshot({path:'test-results/dark.png'});
+  await choose(16,'medium');await ready(256);
+  await settings('dark',true,true);
+  const beforePan=await read(), vp=await page.locator('#viewport').boundingBox();
+  await page.mouse.move(vp.x+280,vp.y+280);await page.mouse.down();
+  await page.mouse.move(vp.x+40,vp.y+40,{steps:8});await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector('#viewport').scrollLeft>200&&document.querySelector('#viewport').scrollTop>200);
+  assert.deepEqual((await read()).session.cells,beforePan.session.cells);
+  await page.screenshot({path:'test-results/zoom.png'});
+  await page.click('#hint-button');await page.waitForSelector('#apply-hint');
+  await boardInView(page,844);
+  await page.click('#close-hint');
+  assert.ok(await page.locator('#viewport').evaluate(el=>el.scrollLeft>200&&el.scrollTop>200));
+  await page.click('#menu');await page.click('#open-rules');await page.waitForSelector('#rules-dialog[open]');
+  await page.keyboard.press('Escape');
+  const touchContext = await browser.newContext({viewport:{width:375,height:812},isMobile:true,hasTouch:true});
+  const touchPage = await touchContext.newPage();
+  await touchContext.addInitScript(raw => localStorage.setItem('takuzu.web.v1',JSON.stringify(raw)),beforePan);
+  await touchPage.goto(url);await touchPage.waitForSelector('.cell');
+  const touchBoard = await touchPage.locator('#viewport').boundingBox();
+  const cdp = await touchContext.newCDPSession(touchPage);
+  const touch = (type, delta) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints:type==='touchEnd'?[]:[
+    {x:Math.round(touchBoard.x+270-delta),y:Math.round(touchBoard.y+270-delta)}
+  ]});
+  await touch('touchStart',0);
+  for(let d=20;d<=180;d+=20) await touch('touchMove',d);
+  await touch('touchEnd');
+  await touchPage.waitForFunction(()=>document.querySelector('#viewport').scrollLeft>80 && document.querySelector('#viewport').scrollTop>80);
+  assert.deepEqual(await touchPage.evaluate(()=>JSON.parse(localStorage.getItem('takuzu.web.v1')).session.cells),beforePan.session.cells);
+  await touchContext.close();
   // Damage recovery preserves the original bytes in a backup.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('test-corrupted')) {
@@ -175,11 +297,11 @@ try {
   await privatePage.waitForSelector('.cell'); assert.match(await privatePage.locator('#saved').textContent(), /无法保存/);
   await blocked.close();
   assert.deepEqual(errors, []); assert.deepEqual(badRequests, []);
-  console.log('Browser checks passed: versioned Pages assets, whole-piece return/redo, v1 save migration, click/keyboard, completion dialog/banner/stats, detailed diagrams/proofs, fixed mobile board including 16×16 and landscape, worker generation/cancel, daily challenge, 320–1280px layout, corrupt/blocked storage.');
+  console.log('Browser checks passed: versioned Pages assets, 21 practice combinations, conflict checking, display settings, touch/mouse pan, whole-piece return/redo, v1 save migration, click/keyboard, completion dialog/banner/stats, detailed diagrams/proofs, fixed mobile board including 16×16 and landscape, worker generation/cancel, daily challenge, 320–1280px layout, corrupt/blocked storage.');
 } catch (error) {
   if (testPage) {
     await testPage.screenshot({ path: 'test-results/failure.png', fullPage: true });
-    console.error(await testPage.evaluate(() => ({ size: document.querySelector('#size').value, cells: document.querySelectorAll('.cell').length, dialog: document.querySelector('dialog').open, returnValue: document.querySelector('dialog').returnValue, status: document.querySelector('#status').textContent })));
+    console.error(await testPage.evaluate(() => ({ size: document.querySelector('#size').value, cells: document.querySelectorAll('.cell').length, dialog: document.querySelector('dialog[open]')?.id, status: document.querySelector('#status').textContent })));
   }
   console.error({ errors, badRequests });
   console.error(error);

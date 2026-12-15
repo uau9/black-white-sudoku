@@ -1,10 +1,11 @@
-import { generatePuzzle, publishPuzzle, createBoard, nextHint, solve } from '../dist/index.js';
+import { createBoard, nextHint, solve } from '../dist/index.js';
+import { generatePractice } from './practice.mjs';
 
 self.onmessage = ({ data }) => {
   const { id, type } = data;
   try {
     if (type === 'generate') {
-      const puzzle = publishPuzzle(generatePuzzle(data.size, { seed: data.seed }));
+      const puzzle = generatePractice(data);
       self.postMessage({ id, type, puzzle });
     } else if (type === 'hint') {
       const board = createBoard(data.size, data.cells);

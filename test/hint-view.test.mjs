@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBoard, setCell, solveLogic } from '../dist/index.js';
+import { createBoard, setCell, solveLogic, validate } from '../dist/index.js';
+import { conflictLabel } from '../web/feedback.mjs';
 import { explainHint, colourName, cellName } from '../web/hint-view.mjs';
 
 test('five real strategies produce matching diagrams, three reasoning steps and full proofs', () => {
@@ -32,4 +33,11 @@ test('five real strategies produce matching diagrams, three reasoning steps and 
     }
   }
   assert.equal(seen.size, 5);
+});
+
+test('the two diagonals in the 8×8 example give an explicit duplicate-column warning only for the invalid one', () => {
+  const cells = [...['00101101','10010110','01101001','10110010','01010110','10101001','01010011','11001100'].join('')].map(Number);
+  assert.equal(conflictLabel(validate(createBoard(8, cells)).violations), '第4列与第7列重复');
+  for (const i of [38,39,46,47]) cells[i] = 1 - cells[i];
+  assert.equal(conflictLabel(validate(createBoard(8, cells)).violations), '');
 });

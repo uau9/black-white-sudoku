@@ -1,5 +1,12 @@
 # 开发进度
 
+## 网页同步微信预览版 1.0.3
+
+- 保留原网页地址、HTML 键盘交互、每日题序列和本地存档键。手机采用紧凑单列，桌面保留规则与提示侧栏。数字继续叠加在圆棋上。七种尺寸均能选择简单、中等、困难，太阳图标提供浅色、护眼、深色、放大和自动检查。
+- 移植同档出题与预审题回退，合并原 38 题和预览版 63 道练习。短提示可展开真实推理和图示。重复行列同时标明编号。原 8×8 四空格例子的两种对角填法已加入回归。
+- 本地 `npm run check` 的类型检查与 24 项测试通过，`npm run test:web` 的 8 项通过。`npm run build:web` 复核 101 题，资源版本 `1ff89052386b`。`CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:browser` 通过，覆盖项目子路径、21 种组合、存档与成绩、开启和关闭自动检查、触屏与鼠标拖动、提示滚动、横竖屏和换题取消。已查看 desktop、mobile、warm、dark、practice、settings、zoom、conflict、mobile-brief、mobile-hint、mobile-hint-16 和 completion 截图。
+- 主分支原微信客户端保持原版本。`npm run build:wechat`、`npm run test:wechat` 的 9 项和 `CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:wechat:browser` 通过。此次仅更新网页。浏览器验证使用 Chromium 和触屏模拟，真实 iOS Safari、微信内置浏览器仍待验证。
+
 ## 微信小游戏 1.0.0 工程包（2026-12-14）
 
 用户要求提供微信版 1.0.0 下载包；采用原生 Canvas 小游戏工程，主入口与独立 Worker 预编译，包内含微信配置、使用说明、验收范围及文件摘要。没有 AppID，使用 touristappid 占位，不宣称已在微信发布。
